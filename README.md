@@ -7,8 +7,8 @@ A client-mapped procurement intelligence pipeline. Each client goes through inta
 | Milestone | Contents | Status |
 |---|---|---|
 | **M1** | Phase 1 backend: schemas, ingestion + validation, provenance, audit, intake + mapper API | **Done** |
-| M2 | Phase 1 frontend: intake, deployment view, dashboard | Next |
-| M3 | Phase 2: model gateway, agent registry, agents, task state, review + confidence | Planned |
+| **M2** | Phase 1 frontend: intake, deployment view, dashboard | **Done** |
+| M3 | Phase 2: model gateway, agent registry, agents, task state, review + confidence | Next |
 | M4 | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | Planned |
 | M5 | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox | Planned |
 
@@ -25,6 +25,8 @@ backend/
     api/             API service (FastAPI) and routers
   migrations/        Alembic (includes PostgreSQL append-only trigger on audit_log)
   tests/
+frontend/            React + TypeScript + Vite (port 5173): intake, profile review, deployment, dashboard,
+                     upload, quarantine review, provenance viewer, audit log
 samples/             fictional sample client profile + price CSV with deliberate bad rows
 docker-compose.yml   PostgreSQL + API + on-demand data worker
 ```
@@ -42,6 +44,31 @@ python -m venv .venv
 ```
 
 Then open http://localhost:8000/docs. Requests that change data need an `X-Actor` header; it is recorded in the audit log. Authentication is not part of M1.
+
+## Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, talks to VITE_API_URL (default http://localhost:8000)
+npm test           # vitest
+npm run build      # type-check + production build
+```
+
+To point it at another API, put `VITE_API_URL=http://localhost:8001` in `frontend/.env.local`.
+
+| Screen | What it does |
+|---|---|
+| Intake (`/intake`) | Demand-profile form; open questions (gaps) show beside it as you type; "Load sample client" fills the §4.4 sample |
+| Profile review (`/profiles/:id`) | Every field with its source, confidence and who confirmed it; server-side gaps as questions; confirm fields and the profile; map to a deployment |
+| Deployment (`/deployments/:id`) | Enabled capabilities by phase with tier, reason, triggering evidence, config and built/planned status; excluded capabilities with reasons; signals; approve or reject (note required) |
+| Dashboard (`/`) | Counts, price chart per commodity with one line per region (click a point to trace it), latest move per region, suppliers, recent ingestion runs |
+| Upload (`/upload`) | CSV/XLSX upload to a chosen source, run result with accepted/quarantined counts |
+| Quarantine (`/quarantine`) | Accept overridable issues with a required note, or reject |
+| Provenance (`/provenance/:type/:id`) | The full derivation tree for any entity |
+| Audit (`/audit`) | Filterable log with before/after, and hash-chain verification |
+
+There is no login yet: the "Acting as" field in the top bar is sent as `X-Actor` on every change and recorded in the audit log. Writes are refused until it is filled in.
 
 ## Run with PostgreSQL (Docker)
 

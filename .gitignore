@@ -7,3 +7,7 @@ __pycache__/
 *.egg-info/
 .env
 node_modules/
+
+*.local
+frontend/dist/
+*.tsbuildinfo
