@@ -67,6 +67,28 @@ def cmd_seed_suppliers(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_fx(args: argparse.Namespace) -> int:
+    """Load the illustrative reference FX rates (procurement/reference/fx.json)."""
+    from iaes.procurement.common import load_reference_fx
+
+    with session_scope() as s:
+        rates = load_reference_fx(s, args.actor)
+        print(json.dumps([{"pair": f"{r.base}/{r.quote}", "rate": r.rate} for r in rates], indent=2))
+    return 0
+
+
+def cmd_seed_procurement(args: argparse.Namespace) -> int:
+    """Phase 3 demo for a client: FX, an urea RFQ with sample quotes, the comparison, dossiers, monitoring."""
+    from iaes.procurement.fixtures import load_demo
+
+    with session_scope() as s:
+        out = load_demo(s, args.client_id, args.actor)
+        print(json.dumps({"rfq": out["rfq"].id, "comparison": out["comparison"].id,
+                          "dossiers": [d.id for d in out["dossiers"]], "events": [e.message for e in out["events"]]},
+                         indent=2))
+    return 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     with session_scope() as s:
         rep = audit.verify_chain(s)
@@ -88,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     seed.add_argument("--profile", default=str(Path(__file__).resolve().parents[4] / "samples" / "sample_client_profile.json"))
     ss = sub.add_parser("seed-suppliers", help="Register the sample suppliers")
     ss.add_argument("--file", help="Supplier JSON (default: samples/sample_suppliers.json)")
+    sub.add_parser("seed-fx", help="Load the illustrative reference FX rates")
+    sp = sub.add_parser("seed-procurement", help="Phase 3 demo (RFQ, quotes, comparison, dossiers) for a client")
+    sp.add_argument("--client-id", required=True)
     sub.add_parser("verify-audit", help="Verify the audit log hash chain")
     args = p.parse_args(argv)
 
@@ -96,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         print("tables created")
         return 0
     return {"ingest": cmd_ingest, "seed": cmd_seed, "seed-suppliers": cmd_seed_suppliers,
+            "seed-fx": cmd_seed_fx, "seed-procurement": cmd_seed_procurement,
             "verify-audit": cmd_verify}[args.cmd](args)
 
 

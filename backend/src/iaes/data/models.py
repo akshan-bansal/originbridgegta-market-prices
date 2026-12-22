@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -348,6 +349,150 @@ class MappingSuggestion(TimestampMixin, Base):
     justification: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[float | None] = mapped_column(Float)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")  # pending|accepted|rejected|stale
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+# --------------------------------------------------------------------------- phase 3: procurement intelligence
+
+
+class FxRate(TimestampMixin, Base):
+    """Exchange rate: 1 unit of `base` = `rate` units of `quote`, as of a date."""
+
+    __tablename__ = "fx_rates"
+    __table_args__ = (UniqueConstraint("base", "quote", "as_of"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    base: Mapped[str] = mapped_column(String(3), nullable=False)
+    quote: Mapped[str] = mapped_column(String(3), nullable=False)
+    rate: Mapped[float] = mapped_column(Float, nullable=False)
+    as_of: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    source: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class SupplierDossier(TimestampMixin, Base):
+    """A qualification dossier for one supplier, built for one client's requirements. Versioned snapshots."""
+
+    __tablename__ = "supplier_dossiers"
+    __table_args__ = (UniqueConstraint("client_id", "supplier_id", "version"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    recommendation: Mapped[str] = mapped_column(String(30), nullable=False)  # ready|needs_documents|do_not_source
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class Rfq(TimestampMixin, Base):
+    """A request for quotation drafted from the demand profile. Drafting never sends anything."""
+
+    __tablename__ = "rfqs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    profile_id: Mapped[str] = mapped_column(ForeignKey("demand_profiles.id"), nullable=False)
+    reference: Mapped[str] = mapped_column(String(40), nullable=False)
+    commodity_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    spec: Mapped[str | None] = mapped_column(String(200))
+    hs_code: Mapped[str | None] = mapped_column(String(12))
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    unit: Mapped[str] = mapped_column(String(10), nullable=False, default="t")
+    destination: Mapped[str] = mapped_column(String(120), nullable=False)
+    incoterms: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    payment_terms: Mapped[str | None] = mapped_column(String(80))
+    delivery_start: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    delivery_end: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    response_due: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    required_certifications: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    invited_supplier_ids: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    document: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")  # draft|dispatch_pending|sent|closed
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class RfqQuote(TimestampMixin, Base):
+    """A quote received against an RFQ, as entered by a person (with where it came from)."""
+
+    __tablename__ = "rfq_quotes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    rfq_id: Mapped[str] = mapped_column(ForeignKey("rfqs.id"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), nullable=False)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    unit: Mapped[str] = mapped_column(String(10), nullable=False, default="t")
+    incoterm: Mapped[str] = mapped_column(String(3), nullable=False)
+    origin_country: Mapped[str] = mapped_column(String(2), nullable=False)
+    named_place: Mapped[str | None] = mapped_column(String(120))
+    quantity: Mapped[float | None] = mapped_column(Float)
+    payment_days: Mapped[int | None] = mapped_column(Integer)
+    lead_time_days: Mapped[int | None] = mapped_column(Integer)
+    valid_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    freight_per_t: Mapped[float | None] = mapped_column(Float)  # supplier-quoted freight, overrides the lane estimate
+    notes: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(200), nullable=False)  # e.g. "email from sales@... 2026-12-03"
+    entered_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class LandedCostScenario(TimestampMixin, Base):
+    """A landed-cost table: one row per option, each with its full cost breakdown and sensitivity."""
+
+    __tablename__ = "landed_cost_scenarios"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # rfq_comparison|custom
+    rfq_id: Mapped[str | None] = mapped_column(ForeignKey("rfqs.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    commodity_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    destination: Mapped[str] = mapped_column(String(120), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    assumptions: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    rows: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class MonitorRule(TimestampMixin, Base):
+    """A price-monitoring rule for one client: % move over a window, or a price level crossing."""
+
+    __tablename__ = "monitor_rules"
+    __table_args__ = (UniqueConstraint("client_id", "commodity_code", "region", "kind"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    commodity_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    region: Mapped[str] = mapped_column(String(20), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # pct_move|above|below
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)  # % for pct_move, price for above/below
+    currency: Mapped[str | None] = mapped_column(String(3))
+    window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=28)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    origin: Mapped[str] = mapped_column(String(120), nullable=False)  # what created it, e.g. deployment:<id>
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class MonitorEvent(TimestampMixin, Base):
+    """A monitoring rule firing on an observation. People acknowledge or dismiss it (used for alert precision)."""
+
+    __tablename__ = "monitor_events"
+    __table_args__ = (UniqueConstraint("rule_id", "observation_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("monitor_rules.id"), nullable=False, index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    observation_id: Mapped[str] = mapped_column(ForeignKey("observations.id"), nullable=False)
+    baseline_observation_id: Mapped[str | None] = mapped_column(ForeignKey("observations.id"))
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    baseline_value: Mapped[float | None] = mapped_column(Float)
+    change_pct: Mapped[float | None] = mapped_column(Float)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")  # open|acknowledged|dismissed
     decided_by: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     decision_note: Mapped[str | None] = mapped_column(Text)

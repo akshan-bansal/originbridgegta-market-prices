@@ -151,3 +151,76 @@ export interface UsageClient {
   client_id: string | null; client: string; calls: number; input_tokens: number; output_tokens: number; cost_usd: number;
   budget_usd?: number; remaining_usd?: number; breakdown: { model: string; task_class: string; calls: number; cost_usd: number }[];
 }
+
+// --- Phase 3 procurement
+
+export interface Quote {
+  id: string; rfq_id: string; supplier_id: string; price: number; currency: string; unit: string; incoterm: string;
+  origin_country: string; named_place: string | null; quantity: number | null; payment_days: number | null;
+  lead_time_days: number | null; valid_until: string | null; freight_per_t: number | null; notes: string | null;
+  source: string; entered_by: string; created_at: string;
+}
+
+export interface Rfq {
+  id: string; client_id: string; profile_id: string; reference: string; commodity_code: string; spec: string | null;
+  hs_code: string | null; quantity: number; unit: string; destination: string; incoterms: string[]; currency: string;
+  payment_terms: string | null; delivery_start: string | null; delivery_end: string | null; response_due: string | null;
+  required_certifications: string[]; invited_supplier_ids: string[]; document: string; status: string;
+  created_by: string; created_at: string;
+}
+
+export interface RfqDetail extends Rfq { quotes: Quote[]; suppliers: Record<string, string>; comparisons: string[] }
+
+export interface SensitivityRow { driver: string; label: string; low: number; high: number; swing: number; low_delta: number; high_delta: number }
+
+export interface CostRow {
+  label: string; supplier_id: string | null; quote_id: string | null; origin: string; incoterm: string;
+  quoted: { price: number; currency: string; unit: string }; inputs: Record<string, unknown>;
+  lane: string | null; transit_days: number | null; lead_time_days: number | null;
+  components: Record<string, number>; total: number; value_for_duty: number; notes: string[];
+  warnings: string[]; flags: string[]; eligible: boolean; sensitivity: SensitivityRow[];
+  vs_target: number | null; vs_benchmark_pct: number | null; break_even_price: number | null;
+  rank: number | null; explanation: string;
+}
+
+export interface ScenarioSummary {
+  best: string | null; best_total: number | null; spread: number; target: number | null; benchmark: number | null;
+  benchmark_label: string | null; benchmark_observation_id: string | null; options: number; eligible: number;
+  top_driver: string | null; annual_volume: number | null; annual_saving_vs_target: number | null;
+  rfq_quantity?: number; rfq_cost_best?: number | null;
+}
+
+export interface Scenario {
+  id: string; client_id: string; kind: string; rfq_id: string | null; name: string; commodity_code: string;
+  destination: string; currency: string; assumptions: Record<string, unknown>; rows: CostRow[];
+  summary: ScenarioSummary; created_by: string; created_at: string;
+}
+
+export type ScenarioListItem = Omit<Scenario, "rows" | "assumptions" | "client_id">;
+
+export interface DossierListItem { id: string; supplier_id: string; version: number; recommendation: string; created_by: string; created_at: string; supplier_name: string | null; risk: string | null }
+
+export interface Dossier {
+  id: string; client_id: string; supplier_id: string; version: number; recommendation: string; created_by: string; created_at: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  content: Record<string, any>;
+}
+
+export interface MonitorRule {
+  id: string; client_id: string; commodity_code: string; region: string; kind: string; threshold: number;
+  currency: string | null; window_days: number; active: boolean; origin: string; created_by: string; description: string;
+}
+
+export interface MonitorEvent {
+  id: string; rule_id: string; client_id: string; observation_id: string; baseline_observation_id: string | null;
+  value: number; baseline_value: number | null; change_pct: number | null; message: string;
+  status: "open" | "acknowledged" | "dismissed"; decided_by: string | null; decided_at: string | null;
+  decision_note: string | null; created_at: string;
+}
+
+export interface Match {
+  supplier_id?: string; name: string; country: string | null; status?: string; province?: string; score: number;
+  parts?: Record<string, number>; excluded: string | null; reasons: string[]; rank: number | null; citation: string;
+}
+
+export interface Matches { client_id: string; commodity: string; side: string; weights: Record<string, number>; matches: Match[]; basis: string }

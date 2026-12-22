@@ -81,7 +81,10 @@ export default function Agents() {
   const codes = latest?.data.demand_lines.map((l) => l.commodity_code) ?? commodities.data?.map((c) => c.code) ?? [];
 
   return (
-    <Page title={<>Agents · {client.data?.name}</>} actions={<Link className="button" to={`/clients/${clientId}`}>Client</Link>}>
+    <Page title={<>Agents · {client.data?.name}</>} actions={<>
+      <Link className="button" to={`/clients/${clientId}`}>Client</Link>
+      <Link className="button" to={`/clients/${clientId}/procurement`}>Procurement</Link>
+    </>}>
       <p className="muted">Agents only run if the client's approved deployment enables their capability. Agents read our data through read-only tools; every output is checked by an independent reviewer, scored, and waits for a person to approve it.</p>
       <ErrorBox error={agents.error ?? client.error} />
       <div className="grid4">

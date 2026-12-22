@@ -9,8 +9,8 @@ A client-mapped procurement intelligence pipeline. Each client goes through inta
 | **M1** | Phase 1 backend: schemas, ingestion + validation, provenance, audit, intake + mapper API | **Done** |
 | **M2** | Phase 1 frontend: intake, deployment view, dashboard | **Done** |
 | **M3** | Phase 2: model gateway, agent registry, agents, task state, review + confidence | **Done** |
-| M4 | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | Next |
-| M5 | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox | Planned |
+| **M4** | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | **Done** |
+| M5 | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox, outcomes | Next |
 
 No existing dashboard was found in this folder, so the project started from scratch.
 
@@ -24,12 +24,14 @@ backend/
     mapping/         demand profile schema, signals, capability library, rule table, mapper, lifecycle
     orchestrator/    model gateway (Claude + mock), agent registry, agents, task runner, intake agent,
                      LLM mapping reviewer, eval sets, worker CLI
+    procurement/     dossiers, RFQs + quote comparison, landed-cost engine, price monitoring, matching,
+                     illustrative reference data (freight lanes, FX, buyer directory)
     api/             API service (FastAPI) and routers
   migrations/        Alembic (includes PostgreSQL append-only trigger on audit_log)
   tests/
 frontend/            React + TypeScript + Vite (port 5173): intake, profile review, deployment, dashboard,
                      upload, quarantine review, provenance viewer, audit log, agents, tasks, usage
-samples/             fictional sample client profile, price CSV with deliberate bad rows, RFP, suppliers
+samples/             fictional sample client profile, price CSV with deliberate bad rows, RFP, suppliers, quotes
 docker-compose.yml   PostgreSQL + API + on-demand data worker
 ```
 
@@ -74,6 +76,10 @@ To point it at another API, put `VITE_API_URL=http://localhost:8001` in `fronten
 | Document intake (on `/intake`) | Upload an RFP or email; the intake agent pre-fills a draft profile to confirm field by field |
 | LLM review (on the deployment) | Ask the reviewer for suggestions, then accept or reject each one |
 | Usage (`/usage`) | Spend this month per client against its budget; set budgets |
+| Procurement (`/clients/:id/procurement`) | Price-monitoring events (acknowledge or dismiss), RFQs, landed-cost tables, dossiers and matching, for the capabilities the deployment enables |
+| RFQ (`/rfqs/:id`) | Draft document (never sent), invited suppliers, quotes with their source, record a quote, compare |
+| Landed cost (`/landed-cost/:id`) | Ranked table with the cost breakdown per option, flags, vs target and vs market; per-row explanation, sensitivity tornado and break-even price |
+| Dossier (`/dossiers/:id`) | Recommendation, risk, compliance and tariffs, certifications, document checklist, quotes, benchmarks, logistics, approved agent findings |
 
 There is no login yet: the "Acting as" field in the top bar is sent as `X-Actor` on every change and recorded in the audit log. Writes are refused until it is filled in.
 
@@ -103,6 +109,24 @@ Agents run on our own loop over the Claude Messages API (`iaes.orchestrator`). N
 ant auth login   # or set ANTHROPIC_API_KEY
 $env:IAES_MODEL_PROVIDER = "anthropic"
 .venv\Scripts\iaes-orchestrator eval --live --yes   # --live refuses to run without --yes
+```
+
+## Procurement intelligence (Phase 3)
+
+Deterministic tools in `iaes.procurement`. Each one only runs when the client's approved deployment enables its capability. Each stores the inputs it used and writes a provenance record, so any figure traces back to the quotes, price observations, FX rates and reference rows behind it.
+
+- **Supplier dossiers (C9)** `POST /clients/{id}/dossiers`: certifications against the client's requirements, sanctions and tariffs for the origin, a risk rating with reasons, quote history, market benchmarks, freight lanes to the client's sites, approved agent findings that cite the supplier, a document checklist and a recommendation (`ready`, `needs_documents`, `do_not_source`). Versioned.
+- **RFQs (C10)** `POST /clients/{id}/rfqs`: drafted from the demand profile (quantity defaults to one order: annual volume ÷ order frequency). Invites eligible suppliers only; sanctioned or excluded origins are refused. **Drafting sends nothing.** Dispatch goes through the approval inbox in M5. People record the quotes they receive, with their source (`POST /rfqs/{id}/quotes`).
+- **Quote comparison and landed cost (C11)** `POST /rfqs/{id}/comparison` or `POST /clients/{id}/landed-cost` for what-ifs. Normalises every option to a delivered cost per tonne in the client's currency: goods, freight, insurance, duty (on the FOB value), port, inland, broker, and the credit value of payment terms. What is included depends on the Incoterm (2020). Rows are ranked, flagged (expired, partial quantity, unrequested Incoterm, missing certifications, lead time; sanctioned origins are not ranked) and compared with the client's target and the local market price. Each row carries a one-at-a-time sensitivity (price ±10%, FX ±5%, freight ±20%, insurance ±50%, tariff +10 pts, inland ±25%) and a break-even supplier price.
+- **Price monitoring (C12)**: approving a deployment provisions rules per commodity and province: a % move over 28 days at the client's alert threshold, and the target price as a ceiling. `POST /clients/{id}/monitors/evaluate` raises one event per rule and observation, citing the observations. People acknowledge or dismiss events (dismissing needs a note); M5 turns this into alert precision.
+- **Matching (C13)** `GET /clients/{id}/matches?commodity=`: suppliers ranked on status, certifications, origin, logistics and risk, with reasons. Excluded suppliers say why. Sellers are matched against a fictional reference buyer directory; no client's private profile is ever used for another client.
+- **FX**: `GET/PUT /fx`. Load the illustrative reference rates with `iaes-data seed-fx`.
+
+**The freight lanes, FX rates and tariffs are illustrative placeholders, not market data.** Replace them with carrier quotes, a rates feed and official tariff schedules before relying on any figure.
+
+```powershell
+.venv\Scripts\iaes-data seed-suppliers
+.venv\Scripts\iaes-data seed-procurement --client-id <sample client id>   # FX, urea RFQ + quotes, comparison, dossiers, monitoring
 ```
 
 ## Run with PostgreSQL (Docker)

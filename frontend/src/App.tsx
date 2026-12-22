@@ -6,10 +6,14 @@ import Audit from "./pages/Audit";
 import { ClientList, ClientView } from "./pages/Clients";
 import Dashboard from "./pages/Dashboard";
 import DeploymentView from "./pages/DeploymentView";
+import DossierView from "./pages/DossierView";
 import Intake from "./pages/Intake";
+import LandedCostView from "./pages/LandedCostView";
+import Procurement from "./pages/Procurement";
 import ProfileReview from "./pages/ProfileReview";
 import Provenance from "./pages/Provenance";
 import Quarantine from "./pages/Quarantine";
+import RfqView from "./pages/RfqView";
 import TaskView from "./pages/TaskView";
 import Upload from "./pages/Upload";
 import Usage from "./pages/Usage";
@@ -71,6 +75,10 @@ export default function App() {
           <Route path="/tasks" element={<TaskList />} />
           <Route path="/tasks/:taskId" element={<TaskView />} />
           <Route path="/usage" element={<Usage />} />
+          <Route path="/clients/:clientId/procurement" element={<Procurement />} />
+          <Route path="/rfqs/:rfqId" element={<RfqView />} />
+          <Route path="/landed-cost/:scenarioId" element={<LandedCostView />} />
+          <Route path="/dossiers/:dossierId" element={<DossierView />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

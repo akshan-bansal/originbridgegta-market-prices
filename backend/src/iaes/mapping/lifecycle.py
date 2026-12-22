@@ -177,7 +177,16 @@ def decide_deployment(session: Session, dep: ClientDeployment, *, decision: str,
 
 
 def provision(session: Session, dep: ClientDeployment, *, actor: str) -> list[dict[str, Any]]:
-    """Stage 4: create the records the approved deployment needs. In M1 that is the commodity registry (C1)."""
+    """Stage 4: create the records the approved deployment needs: the commodity registry (C1) and,
+    when price monitoring (C12) is enabled, its monitoring rules."""
+    from iaes.procurement.monitoring import provision_rules  # local import: procurement builds on mapping
+
+    out = _provision_commodities(session, dep, actor=actor)
+    out += provision_rules(session, dep, actor)
+    return out
+
+
+def _provision_commodities(session: Session, dep: ClientDeployment, *, actor: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     if not any(c["id"] == "C1" for c in dep.capabilities):
         return out

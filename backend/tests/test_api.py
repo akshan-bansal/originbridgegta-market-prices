@@ -36,7 +36,8 @@ def test_full_client_lifecycle_and_data_flow(api, sample_profile):
 
     # 4. approve -> provisioning creates the commodity registry
     dec = api.post(f"/deployments/{dep['id']}/decision", json={"decision": "approve"}).json()
-    assert {p["code"] for p in dec["provisioned"]} == {"UREA", "POTASH"}
+    assert {p["code"] for p in dec["provisioned"] if p["type"] == "commodity"} == {"UREA", "POTASH"}
+    assert sum(p["type"] == "monitor_rule" for p in dec["provisioned"]) == 12  # C12: 2 commodities x 3 provinces x 2 kinds
     assert {c["code"] for c in api.get("/commodities").json()} == {"UREA", "POTASH"}
     dep_prov = api.get(f"/provenance/client_deployment/{dep['id']}").json()
     assert dep_prov["derivations"][0]["inputs"][0]["entity_id"] == prof2["id"]

@@ -4,7 +4,7 @@ import { get } from "../api";
 import type { Observation, ProvenanceNode } from "../types";
 import { ErrorBox, Loading, Page, fmtDateTime, useLoad } from "../ui";
 
-const ENTITY_TYPES = ["observation", "ingestion_run", "client_deployment", "commodity", "agent_task", "agent_output", "dossier", "rfq", "landed_cost_scenario"];
+const ENTITY_TYPES = ["observation", "ingestion_run", "client_deployment", "demand_profile", "commodity", "agent_task", "supplier_dossier", "rfq", "rfq_quote", "landed_cost_scenario", "monitor_event", "monitor_rule", "fx_rate"];
 
 function Details({ details }: { details: Record<string, unknown> }) {
   const entries = Object.entries(details);

@@ -1,0 +1,8 @@
+{
+  "dataset": "IAES illustrative FX reference rates (NOT market data; load real rates before relying on results)",
+  "as_of": "2026-12-01",
+  "rates": [
+    {"base": "USD", "quote": "CAD", "rate": 1.37},
+    {"base": "EUR", "quote": "CAD", "rate": 1.49}
+  ]
+}

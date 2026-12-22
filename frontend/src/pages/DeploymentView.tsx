@@ -195,7 +195,7 @@ export default function DeploymentView() {
         <div className="card">
           <h2>Provisioned</h2>
           {provisioned.length === 0 ? <p className="muted">Nothing new to provision.</p> : (
-            <ul>{provisioned.map((p) => <li key={p.code}>{p.type} {p.code}: {p.action}</li>)}</ul>
+            <ul>{provisioned.map((p, i) => <li key={i}>{p.type.replace("_", " ")} {p.code}: {p.action}</li>)}</ul>
           )}
         </div>
       )}

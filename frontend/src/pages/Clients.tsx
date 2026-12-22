@@ -40,6 +40,7 @@ export function ClientView() {
     <Page
       title={data.name}
       actions={<>
+        <Link className="button" to={`/clients/${data.id}/procurement`}>Procurement</Link>
         <Link className="button" to={`/clients/${data.id}/agents`}>Agents</Link>
         {latest && <Link className="button" to={`/clients/${data.id}/intake?from=${latest.id}`}>New profile version</Link>}
       </>}
