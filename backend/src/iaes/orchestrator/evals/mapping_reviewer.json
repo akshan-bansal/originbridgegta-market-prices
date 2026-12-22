@@ -1,0 +1,6 @@
+{"agent": "mapping_reviewer", "cases": [
+  {"name": "single-supplier pain point suggests matching",
+   "input": {},
+   "checks": [{"type": "status", "value": "needs_review"},
+              {"type": "suggests", "value": {"action": "add", "capability_id": "C13"}}]}
+]}

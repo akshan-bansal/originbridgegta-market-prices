@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { get, post } from "../api";
-import type { Deployment, EnabledCapability } from "../types";
-import { ErrorBox, Loading, Page, StatusBadge, TierBadge, fmtDateTime, useAction, useLoad } from "../ui";
+import type { AgentTaskDetail, Deployment, EnabledCapability, MappingSuggestion } from "../types";
+import { Confidence, ErrorBox, Loading, Page, StatusBadge, TierBadge, fmtDateTime, useAction, useLoad } from "../ui";
 
 const PHASES: Record<number, string> = { 1: "Phase 1 · Data foundation", 2: "Phase 2 · Agents", 3: "Phase 3 · Procurement intelligence", 4: "Phase 4 · Operations" };
 
@@ -18,6 +18,57 @@ function ConfigView({ config }: { config: Record<string, unknown> }) {
   );
 }
 
+function SuggestionRow({ s, canDecide, onDone }: { s: MappingSuggestion; canDecide: boolean; onDone: () => void }) {
+  const [note, setNote] = useState("");
+  const action = useAction();
+  async function decide(decision: "accept" | "reject") {
+    if (await action.run(() => post(`/mapping-suggestions/${s.id}/decision`, { decision, note: note.trim() || null }))) onDone();
+  }
+  return (
+    <li>
+      <div><strong>{s.action.replace("_", " ")} {s.capability_id}</strong>{s.tier && <> at <TierBadge tier={s.tier} /></>} <Confidence value={s.confidence} /> <StatusBadge status={s.status} />
+        {s.decided_by && <span className="muted small"> by {s.decided_by}</span>}</div>
+      <div>{s.justification}</div>
+      {s.status === "pending" && canDecide && (
+        <div className="row">
+          <input className="grow" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="suggestion note" />
+          <button className="small primary" disabled={action.busy} onClick={() => decide("accept")}>Accept</button>
+          <button className="small danger" disabled={action.busy} onClick={() => decide("reject")}>Reject</button>
+        </div>
+      )}
+      <ErrorBox error={action.error} />
+    </li>
+  );
+}
+
+/** LLM mapping reviewer: suggestions only; a person accepts or rejects each one. */
+function LlmReview({ d, onChange }: { d: Deployment; onChange: () => void }) {
+  const sugs = useLoad(() => get<MappingSuggestion[]>(`/deployments/${d.id}/suggestions`), [d.id]);
+  const action = useAction();
+  const [task, setTask] = useState<AgentTaskDetail>();
+  async function run() {
+    const t = await action.run(() => post<AgentTaskDetail>(`/deployments/${d.id}/llm-review`));
+    if (t) { setTask(t); sugs.reload(); }
+  }
+  const list = sugs.data ?? [];
+  return (
+    <div className="card">
+      <div className="row between">
+        <h2>LLM mapping review</h2>
+        {d.status === "proposed" && <button disabled={action.busy} onClick={run}>{action.busy ? "Reviewing…" : list.length ? "Review again" : "Ask the reviewer"}</button>}
+      </div>
+      <p className="muted small">A Claude reviewer reads the profile and this rule-based mapping and suggests additions, removals or tier changes. Nothing is applied until you accept a suggestion, and only while the deployment is proposed.</p>
+      <ErrorBox error={action.error ?? sugs.error} />
+      {task?.output && <p><em>{task.output.overall_assessment}</em> <Link to={`/tasks/${task.id}`}>task</Link></p>}
+      {list.length === 0 ? <p className="muted">No suggestions yet.</p> : (
+        <ul className="suggestions">
+          {list.map((s) => <SuggestionRow key={s.id} s={s} canDecide={d.status === "proposed"} onDone={() => { sugs.reload(); onChange(); }} />)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function CapabilityRow({ c }: { c: EnabledCapability }) {
   const triggers = Object.entries(c.triggered_by);
   return (
@@ -29,6 +80,7 @@ function CapabilityRow({ c }: { c: EnabledCapability }) {
       <td>
         {c.reason}
         {c.rule && <small className="muted"> · rule {c.rule}</small>}
+        {c.source === "llm_review" && <span className="badge info">from LLM review</span>}
         {triggers.length > 0 && (
           <ul className="evidence">{triggers.map(([k, v]) => <li key={k}><code>{k}</code>: {v}</li>)}</ul>
         )}
@@ -104,6 +156,8 @@ export default function DeploymentView() {
           </table>
         )}
       </div>
+
+      <LlmReview d={d} onChange={reload} />
 
       <div className="grid2">
         <div className="card">

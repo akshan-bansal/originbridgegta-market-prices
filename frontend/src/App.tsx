@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { getActor, setActor } from "./api";
+import Agents, { TaskList } from "./pages/Agents";
 import Audit from "./pages/Audit";
 import { ClientList, ClientView } from "./pages/Clients";
 import Dashboard from "./pages/Dashboard";
@@ -9,16 +10,20 @@ import Intake from "./pages/Intake";
 import ProfileReview from "./pages/ProfileReview";
 import Provenance from "./pages/Provenance";
 import Quarantine from "./pages/Quarantine";
+import TaskView from "./pages/TaskView";
 import Upload from "./pages/Upload";
+import Usage from "./pages/Usage";
 
 export const NAV: { to: string; label: string }[] = [
   { to: "/", label: "Dashboard" },
   { to: "/clients", label: "Clients" },
   { to: "/intake", label: "Intake" },
+  { to: "/tasks", label: "Tasks" },
   { to: "/upload", label: "Upload" },
   { to: "/quarantine", label: "Quarantine" },
   { to: "/provenance", label: "Provenance" },
   { to: "/audit", label: "Audit" },
+  { to: "/usage", label: "Usage" },
 ];
 
 /** "Acting as" field. There is no login yet: this name is sent as X-Actor on every change and recorded in the audit log. */
@@ -62,6 +67,10 @@ export default function App() {
           <Route path="/provenance" element={<Provenance />} />
           <Route path="/provenance/:entityType/:entityId" element={<Provenance />} />
           <Route path="/audit" element={<Audit />} />
+          <Route path="/clients/:clientId/agents" element={<Agents />} />
+          <Route path="/tasks" element={<TaskList />} />
+          <Route path="/tasks/:taskId" element={<TaskView />} />
+          <Route path="/usage" element={<Usage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

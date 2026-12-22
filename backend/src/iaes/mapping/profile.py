@@ -144,7 +144,12 @@ def find_gaps(p: DemandProfileData, provenance: dict[str, dict] | None = None) -
     if p.preferences.max_tier == "operate" and not p.authority.external_comms_approvers:
         gap("authority.external_comms_approvers",
             "Operate tier needs named approvers for external communications. Who are they?", True)
+    # Every value extracted by an agent from a document must be confirmed by a person (SCOPE.md section 2).
     for path, prov in (provenance or {}).items():
-        if prov.get("confidence", 1.0) < 0.8 and not prov.get("confirmed_by"):
+        if prov.get("confirmed_by"):
+            continue
+        if prov.get("confidence", 1.0) < 0.8:
             gap(path, f"Low-confidence extracted value (from {prov.get('source')}); please confirm.", True)
+        elif str(prov.get("source", "")).startswith(("document:", "agent:")):
+            gap(path, f"Extracted from {prov.get('source')}; please confirm.", True)
     return gaps

@@ -39,7 +39,10 @@ export function ClientView() {
   return (
     <Page
       title={data.name}
-      actions={latest && <Link className="button" to={`/clients/${data.id}/intake?from=${latest.id}`}>New profile version</Link>}
+      actions={<>
+        <Link className="button" to={`/clients/${data.id}/agents`}>Agents</Link>
+        {latest && <Link className="button" to={`/clients/${data.id}/intake?from=${latest.id}`}>New profile version</Link>}
+      </>}
     >
       <p className="muted">{data.role} · {data.industry ?? "industry not set"} · HQ {data.hq_country ?? "—"}</p>
       <div className="grid2">

@@ -18,7 +18,7 @@ def test_worked_example_matches_scope(sample_profile):
     caps = {c["id"]: c for c in r.capabilities}
     assert caps["C12"]["config"]["regions"] == ["ON", "SK", "AB"]
     assert caps["C12"]["tier"] == "monitor" and caps["C11"]["tier"] == "advise"
-    assert caps["C1"]["status"] == "built" and caps["C4"]["status"] == "planned"
+    assert caps["C1"]["status"] == "built" and caps["C4"]["status"] == "built"  # agents built in M3
     assert "cross_border" in caps["C11"]["triggered_by"]
     assert "named person" in r.client_summary
 

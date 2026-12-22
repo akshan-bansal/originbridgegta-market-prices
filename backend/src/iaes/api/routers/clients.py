@@ -61,6 +61,14 @@ def confirm_field(profile_id: str, body: S.FieldConfirmIn, session: SessionDep, 
     return _lifecycle_call(L.confirm_field, session, profile, body.path, actor=actor)
 
 
+@router.post("/profiles/{profile_id}/fields/confirm-all", response_model=S.ProfileOut)
+def confirm_all_fields(profile_id: str, session: SessionDep, actor: ActorDep):
+    """Confirm every extracted field still waiting (the person has reviewed each value on screen)."""
+    profile = get_or_404(session, DemandProfile, profile_id)
+    paths = [p for p, v in profile.field_provenance.items() if not v.get("confirmed_by")]
+    return _lifecycle_call(L.confirm_fields, session, profile, paths, actor=actor)
+
+
 @router.post("/profiles/{profile_id}/confirm", response_model=S.ProfileOut)
 def confirm_profile(profile_id: str, session: SessionDep, actor: ActorDep):
     profile = get_or_404(session, DemandProfile, profile_id)

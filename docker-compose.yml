@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL + API service + data worker (run on demand).
+# Local stack: PostgreSQL + API service + agent task worker + data worker (run on demand).
 services:
   db:
     image: postgres:17
@@ -18,6 +18,8 @@ services:
     environment:
       IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
       IAES_CORS_ORIGINS: http://localhost:5173
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}
@@ -29,6 +31,16 @@ services:
     environment:
       IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
     volumes: [./samples:/samples:ro]
+    depends_on:
+      db: {condition: service_healthy}
+
+  orchestrator:
+    build: ./backend
+    command: ["iaes-orchestrator", "process", "--loop", "--interval", "10"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       db: {condition: service_healthy}
 

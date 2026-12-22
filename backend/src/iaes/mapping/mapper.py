@@ -149,8 +149,8 @@ def _summary(p: DemandProfileData, enabled: list[dict], excluded: list[dict]) ->
         lines.append(f"- {phase_names[phase]}: {', '.join(by_phase[phase])}.")
     planned = [c["name"] for c in enabled if c["status"] == "planned"]
     if planned:
-        lines.append(f"Available now: data foundation. Being built: {len(planned)} of these capabilities "
-                     "arrive in later milestones.")
+        lines.append(f"Available now: {len(enabled) - len(planned)} of these. The other {len(planned)} "
+                     f"({', '.join(planned)}) arrive in later milestones.")
     if excluded:
         lines.append("Not switched on: " + "; ".join(f"{c['name']} ({c['reason']})" for c in excluded) + ".")
     lines.append("Nothing is sent to suppliers or buyers, and no transaction is made, without approval from a "

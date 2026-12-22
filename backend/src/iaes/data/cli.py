@@ -57,6 +57,16 @@ def cmd_seed(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_suppliers(args: argparse.Namespace) -> int:
+    """Register the fictional sample suppliers (samples/sample_suppliers.json); existing names are skipped."""
+    from iaes.orchestrator.fixtures import load_suppliers
+
+    with session_scope() as s:
+        sups = load_suppliers(s, args.actor, Path(args.file) if args.file else None)
+        print(json.dumps([{"id": x.id, "name": x.legal_name} for x in sups], indent=2))
+    return 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     with session_scope() as s:
         rep = audit.verify_chain(s)
@@ -76,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("--tier", default="B", choices=["A", "B", "C"])
     seed = sub.add_parser("seed", help="Load, confirm, map and approve the sample client")
     seed.add_argument("--profile", default=str(Path(__file__).resolve().parents[4] / "samples" / "sample_client_profile.json"))
+    ss = sub.add_parser("seed-suppliers", help="Register the sample suppliers")
+    ss.add_argument("--file", help="Supplier JSON (default: samples/sample_suppliers.json)")
     sub.add_parser("verify-audit", help="Verify the audit log hash chain")
     args = p.parse_args(argv)
 
@@ -83,7 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "init-db":
         print("tables created")
         return 0
-    return {"ingest": cmd_ingest, "seed": cmd_seed, "verify-audit": cmd_verify}[args.cmd](args)
+    return {"ingest": cmd_ingest, "seed": cmd_seed, "seed-suppliers": cmd_seed_suppliers,
+            "verify-audit": cmd_verify}[args.cmd](args)
 
 
 if __name__ == "__main__":

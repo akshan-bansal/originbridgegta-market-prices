@@ -33,13 +33,13 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 h3 { font-size: 14px; margin: 0 0 8px; }
 
 /* layout */
-.topbar { display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 52px; background: #14213d; color: #fff; position: sticky; top: 0; z-index: 10; }
+.topbar { display: flex; align-items: center; gap: 16px; padding: 6px 20px; min-height: 52px; background: #14213d; color: #fff; position: sticky; top: 0; z-index: 10; }
 .brand { font-weight: 700; letter-spacing: 0.08em; }
-.topbar nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
-.topbar nav a { color: #c9d3e6; padding: 6px 10px; border-radius: var(--radius); }
+.topbar nav { display: flex; gap: 2px; flex: 1; flex-wrap: wrap; min-width: 0; }
+.topbar nav a { color: #c9d3e6; padding: 6px 8px; white-space: nowrap; border-radius: var(--radius); }
 .topbar nav a.active, .topbar nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.12); text-decoration: none; }
 .actor { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9d3e6; }
-.actor input { width: 200px; background: #fff; }
+.actor input { width: 170px; background: #fff; }
 .actor.missing input { outline: 2px solid #f5a524; }
 main { max-width: 1280px; margin: 0 auto; padding: 20px; }
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -147,3 +147,15 @@ ul.tree li.root { margin-left: -18px; }
 .node { padding: 2px 0; }
 .derivation { margin-left: 10px; padding: 4px 0 4px 8px; font-size: 13px; }
 a.trace { font-size: 12px; }
+
+/* agents & tasks */
+.card.agent.disabled { opacity: 0.6; }
+.card.agent h3 { margin: 0; }
+.lead { font-size: 15px; }
+.findings td { vertical-align: top; }
+.evidence-cell { font-size: 12px; max-width: 320px; }
+a.cite, span.cite { font-size: 12px; }
+.cite-inline { margin-right: 10px; }
+.recs li { margin-bottom: 6px; }
+.suggestions li { margin-bottom: 10px; list-style: none; border-left: 3px solid var(--line); padding-left: 8px; }
+.suggestions { padding: 0; }

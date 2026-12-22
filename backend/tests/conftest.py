@@ -44,3 +44,29 @@ def sample_profile() -> dict:
 
 def days_ago(n: int) -> str:
     return (datetime.now(UTC) - timedelta(days=n)).date().isoformat()
+
+
+@pytest.fixture()
+def mock_gw():
+    """Deterministic, free model gateway; also installed as the app's gateway."""
+    from iaes.orchestrator.gateway import Gateway, set_gateway
+    from iaes.orchestrator.mock import MockProvider
+
+    gw = Gateway(MockProvider())
+    set_gateway(gw)
+    yield gw
+    set_gateway(None)
+
+
+@pytest.fixture()
+def sample(engine):
+    """Sample client approved, prices ingested, suppliers registered (committed)."""
+    from iaes.orchestrator.fixtures import load_sample
+
+    s = db.session_factory()()
+    ctx = load_sample(s, actor="fixture@example.invalid")
+    s.commit()
+    ids = {"client_id": ctx["client"].id, "profile_id": ctx["profile"].id, "deployment_id": ctx["deployment"].id,
+           "source_id": ctx["source"].id}
+    s.close()
+    return ids

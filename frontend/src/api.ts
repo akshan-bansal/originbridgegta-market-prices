@@ -86,3 +86,12 @@ export async function postForm<T>(path: string, form: FormData): Promise<T> {
   const res = await fetch(url(path), { method: "POST", headers: writeHeaders(), body: form });
   return handle<T>(res);
 }
+
+export async function put<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(url(path), {
+    method: "PUT",
+    headers: { ...writeHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return handle<T>(res);
+}

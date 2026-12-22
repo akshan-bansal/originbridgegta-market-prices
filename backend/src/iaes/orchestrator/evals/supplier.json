@@ -1,0 +1,8 @@
+{"agent": "supplier", "cases": [
+  {"name": "flags the sanctioned-origin supplier and proposes qualification of a clean prospect",
+   "input": {},
+   "checks": [{"type": "status", "value": "needs_review"}, {"type": "cites_entity_type", "value": "supplier"},
+              {"type": "mentions", "value": "Eastern Bloc Minerals"}, {"type": "mentions", "value": "Gulf Granular"},
+              {"type": "not_mentions", "value": "qualification of Eastern Bloc"},
+              {"type": "all_citations_valid"}, {"type": "verdict_in", "value": ["pass"]}]}
+]}

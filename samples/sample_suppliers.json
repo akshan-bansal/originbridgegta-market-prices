@@ -1,0 +1,17 @@
+{
+  "_note": "Fictional suppliers for the sample client. Not real companies.",
+  "suppliers": [
+    {"legal_name": "Northgate Nitrogen LLC (sample)", "country": "US", "province": null, "status": "approved",
+     "certifications": ["ISO 9001"], "commodity_codes": ["UREA"], "risk_flags": [],
+     "contacts": [{"name": "Sales desk", "email": "sales@northgate.invalid"}]},
+    {"legal_name": "Gulf Granular Trading (sample)", "country": "QA", "province": null, "status": "prospect",
+     "certifications": ["ISO 9001", "ISO 14001"], "commodity_codes": ["UREA"], "risk_flags": [],
+     "contacts": [{"name": "Export team", "email": "export@gulfgranular.invalid"}]},
+    {"legal_name": "Prairie Potash Co-op (sample)", "country": "CA", "province": "SK", "status": "qualified",
+     "certifications": ["ISO 9001", "Fertilizer Safety & Security Council"], "commodity_codes": ["POTASH"], "risk_flags": [],
+     "contacts": [{"name": "Account manager", "email": "accounts@prairiepotash.invalid"}]},
+    {"legal_name": "Eastern Bloc Minerals (sample)", "country": "BY", "province": null, "status": "prospect",
+     "certifications": [], "commodity_codes": ["POTASH"], "risk_flags": ["sanctioned origin"],
+     "contacts": []}
+  ]
+}

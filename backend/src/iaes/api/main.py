@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from iaes import __version__
-from iaes.api.routers import clients, data, registry
+from iaes.api.routers import clients, data, orchestration, registry
 from iaes.data.db import init_db
 
 
@@ -25,7 +25,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="IAES API",
         version=__version__,
-        description="Client intake, capability mapping, data registry, ingestion, provenance and audit (M1).",
+        description="Client intake, capability mapping, data registry, ingestion, provenance, audit and agent orchestration.",
         lifespan=lifespan,
     )
     origins = [o for o in os.environ.get("IAES_CORS_ORIGINS", "http://localhost:5173").split(",") if o]
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(clients.router)
     app.include_router(registry.router)
     app.include_router(data.router)
+    app.include_router(orchestration.router)
     return app
 
 

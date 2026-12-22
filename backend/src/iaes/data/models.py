@@ -262,3 +262,92 @@ def _refuse_audit_update(mapper, connection, target):  # noqa: ANN001
 @event.listens_for(AuditLog, "before_delete")
 def _refuse_audit_delete(mapper, connection, target):  # noqa: ANN001
     raise AppendOnlyViolation("audit_log is append-only: deletes are not allowed")
+
+
+# --------------------------------------------------------------------------- orchestration (Phase 2)
+
+
+class ClientBudget(TimestampMixin, Base):
+    """Per-client monthly model budget. The gateway refuses calls once the month's spend reaches the limit."""
+
+    __tablename__ = "client_budgets"
+
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), primary_key=True)
+    monthly_limit_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class ModelCall(Base):
+    """One request through the model gateway: route, model, tokens, cost, latency and outcome."""
+
+    __tablename__ = "model_calls"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False, index=True)
+    client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.id"), index=True)
+    task_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    task_class: Mapped[str] = mapped_column(String(40), nullable=False)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)  # anthropic|mock
+    model: Mapped[str] = mapped_column(String(80), nullable=False)
+    prompt_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    request_id: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # ok|error|refused|budget_blocked
+    stop_reason: Mapped[str | None] = mapped_column(String(40))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class AgentTask(TimestampMixin, Base):
+    """A unit of agent work. State machine: queued -> running -> needs_review -> approved | rejected,
+    with failed reachable from running (after retries are exhausted) and queued again on retry."""
+
+    __tablename__ = "agent_tasks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.id"), index=True)
+    agent: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    capability_id: Mapped[str | None] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    input: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    citations: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    review: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    confidence_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    model: Mapped[str | None] = mapped_column(String(80))
+    prompt_hash: Mapped[str | None] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+class MappingSuggestion(TimestampMixin, Base):
+    """A change the LLM mapping reviewer proposes to a deployment. Never applied until a person accepts it."""
+
+    __tablename__ = "mapping_suggestions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    deployment_id: Mapped[str] = mapped_column(ForeignKey("client_deployments.id"), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("agent_tasks.id"), nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)  # add|remove|change_tier
+    capability_id: Mapped[str] = mapped_column(String(4), nullable=False)
+    tier: Mapped[str | None] = mapped_column(String(20))
+    justification: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")  # pending|accepted|rejected|stale
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(Text)

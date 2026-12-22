@@ -79,6 +79,27 @@ def confirm_field(session: Session, profile: DemandProfile, path: str, *, actor:
     return profile
 
 
+def confirm_fields(session: Session, profile: DemandProfile, paths: list[str], *, actor: str) -> DemandProfile:
+    """Confirm several extracted fields in one step (the person has reviewed each value on screen)."""
+    if profile.status != "draft":
+        raise LifecycleError("Only draft profiles can be edited")
+    prov = dict(profile.field_provenance)
+    unknown = [p for p in paths if p not in prov]
+    if unknown:
+        raise LifecycleError(f"No extracted provenance for: {', '.join(unknown)}")
+    todo = [p for p in paths if not prov[p].get("confirmed_by")]
+    if not todo:
+        return profile
+    before = snapshot(profile)
+    for p in todo:
+        prov[p] = {**prov[p], "confirmed_by": actor}
+    profile.field_provenance = prov
+    session.flush()
+    audit.record(session, actor=actor, action="profile.fields_confirmed", entity_type="demand_profile",
+                 entity_id=profile.id, before=before, after=snapshot(profile), note=", ".join(todo))
+    return profile
+
+
 def confirm_profile(session: Session, profile: DemandProfile, *, actor: str) -> DemandProfile:
     if profile.status != "draft":
         raise LifecycleError(f"Profile is {profile.status}; only drafts can be confirmed")

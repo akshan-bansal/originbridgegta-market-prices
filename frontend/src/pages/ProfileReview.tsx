@@ -30,6 +30,9 @@ export default function ProfileReview() {
   async function confirmField(path: string) {
     if (await action.run(() => post<Profile>(`/profiles/${profileId}/fields/confirm`, { path }))) reload();
   }
+  async function confirmAll() {
+    if (await action.run(() => post<Profile>(`/profiles/${profileId}/fields/confirm-all`))) reload();
+  }
   async function confirmProfile() {
     if (await action.run(() => post<Profile>(`/profiles/${profileId}/confirm`))) reload();
   }
@@ -43,6 +46,8 @@ export default function ProfileReview() {
   const rows = flatten(p.data);
   const prov = p.field_provenance;
   const g = gaps.data;
+  const unconfirmed = Object.values(prov).filter((v) => !v.confirmed_by).length;
+  const extracted = Object.values(prov).some((v) => v.source.startsWith("document:"));
 
   return (
     <Page
@@ -50,6 +55,10 @@ export default function ProfileReview() {
       actions={<>
         <Link className="button" to={`/clients/${p.client_id}`}>Client</Link>
         <Link className="button" to={`/clients/${p.client_id}/intake?from=${p.id}`}>Revise (new version)</Link>
+        {p.status === "draft" && unconfirmed > 0 && (
+          <button disabled={action.busy} onClick={confirmAll}
+            title="Confirm that you have checked every extracted value shown below">Confirm {unconfirmed} extracted field(s)</button>
+        )}
         {p.status === "draft" && (
           <button className="primary" disabled={action.busy || (g?.blocking ?? 0) > 0} onClick={confirmProfile}
             title={(g?.blocking ?? 0) > 0 ? "Answer the blocking questions first" : undefined}>Confirm profile</button>
@@ -104,7 +113,8 @@ export default function ProfileReview() {
             })}
           </tbody>
         </table>
-        <p className="muted">Fields entered on the form count as source "form", 100% confidence. Extracted fields show their document and score. <Link to={`/audit?entity_type=demand_profile&entity_id=${p.id}`}>Audit history</Link></p>
+        <p className="muted">Fields entered on the form count as source "form", 100% confidence. Extracted fields show their document and score. <Link to={`/audit?entity_type=demand_profile&entity_id=${p.id}`}>Audit history</Link>
+          {extracted && <> · <Link to={`/provenance/demand_profile/${p.id}`}>Extraction provenance</Link></>}</p>
       </div>
     </Page>
   );

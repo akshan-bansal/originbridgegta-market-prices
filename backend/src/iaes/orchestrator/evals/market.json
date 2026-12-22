@@ -1,0 +1,12 @@
+{"agent": "market", "cases": [
+  {"name": "sample client: both commodities, every region",
+   "input": {},
+   "checks": [{"type": "status", "value": "needs_review"}, {"type": "min_findings", "value": 6},
+              {"type": "mentions", "value": "UREA"}, {"type": "mentions", "value": "POTASH"},
+              {"type": "cites_entity_type", "value": "observation"}, {"type": "all_citations_valid"},
+              {"type": "verdict_in", "value": ["pass"]}, {"type": "min_confidence", "value": 0.7}]},
+  {"name": "single commodity question",
+   "input": {"commodity": "UREA", "question": "Where is urea cheapest right now?"},
+   "checks": [{"type": "status", "value": "needs_review"}, {"type": "min_findings", "value": 3},
+              {"type": "mentions", "value": "UREA"}, {"type": "all_citations_valid"}]}
+]}

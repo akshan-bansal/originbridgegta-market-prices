@@ -1,0 +1,14 @@
+{"agent": "intake", "cases": [
+  {"name": "sample RFP pre-fills the profile",
+   "input": {"document": "sample_rfp.md"},
+   "checks": [{"type": "status", "value": "needs_review"},
+              {"type": "field_equals", "value": {"path": "company.name", "equals": "Prairie Grow Supply (sample)"}},
+              {"type": "field_equals", "value": {"path": "company.hq_country", "equals": "CA"}},
+              {"type": "field_equals", "value": {"path": "demand_lines[0].commodity_code", "equals": "UREA"}},
+              {"type": "field_equals", "value": {"path": "demand_lines[0].annual_volume", "equals": 60000}},
+              {"type": "field_equals", "value": {"path": "demand_lines[1].target_price.max", "equals": 540}},
+              {"type": "field_equals", "value": {"path": "geography.origins", "equals": ["US", "QA"]}},
+              {"type": "field_equals", "value": {"path": "goals", "equals": ["reduce_cost"]}},
+              {"type": "field_equals", "value": {"path": "preferences.max_tier", "equals": "operate"}},
+              {"type": "field_low_confidence", "value": "demand_lines[1].annual_volume"}]}
+]}

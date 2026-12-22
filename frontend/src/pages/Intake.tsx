@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { get, post } from "../api";
+import { get, post, postForm } from "../api";
 import { emptyForm, emptyLine, formErrors, fromProfile, localGaps, toProfile, type LineForm, type ProfileForm } from "../profileForm";
 import sample from "../../../samples/sample_client_profile.json";
-import { FREQUENCIES, GOALS, type Client, type DemandProfileData, type Profile } from "../types";
+import { FREQUENCIES, GOALS, type AgentTaskDetail, type Client, type DemandProfileData, type Profile } from "../types";
 import { ErrorBox, Page, useAction } from "../ui";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -13,6 +13,35 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint && <small className="muted">{hint}</small>}
     </label>
+  );
+}
+
+/** Upload an RFP / spreadsheet export / email: the intake agent pre-fills a draft profile for confirmation. */
+function DocumentIntake({ clientId }: { clientId?: string }) {
+  const [file, setFile] = useState<File | null>(null);
+  const action = useAction();
+  const nav = useNavigate();
+  async function upload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    if (clientId) form.append("client_id", clientId);
+    const task = await action.run(() => postForm<AgentTaskDetail>("/intake/document", form));
+    if (!task) return;
+    if (task.output?.profile_id) nav(`/profiles/${task.output.profile_id}`);
+    else nav(`/tasks/${task.id}`);
+  }
+  return (
+    <form className="card stack" onSubmit={upload}>
+      <h2>Start from a document</h2>
+      <p className="muted small">The intake agent reads the document and pre-fills a draft profile. Every extracted field shows its page and confidence, and must be confirmed by you before the profile can be confirmed. Text (.md, .txt, .eml) and PDF; PDFs need the live model.</p>
+      <div className="row">
+        <input type="file" accept=".md,.txt,.eml,.csv,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} aria-label="client document" />
+        <button className="primary" disabled={!file || action.busy}>{action.busy ? "Extracting…" : "Extract profile"}</button>
+      </div>
+      <ErrorBox error={action.error} />
+    </form>
   );
 }
 
@@ -68,6 +97,7 @@ export default function Intake() {
       title={clientId ? "New profile version" : "Client intake"}
       actions={<button type="button" onClick={() => setF(fromProfile((sample as { data: DemandProfileData }).data))}>Load sample client</button>}
     >
+      {!fromProfileId && <DocumentIntake clientId={clientId} />}
       <div className="intake">
         <form onSubmit={submit} className="stack">
           <fieldset>

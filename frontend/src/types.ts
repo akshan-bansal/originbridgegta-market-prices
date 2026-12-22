@@ -48,7 +48,7 @@ export interface GapsOut { profile_id: string; blocking: number; gaps: Gap[] }
 
 export interface EnabledCapability {
   id: string; name: string; phase: number; tier: Tier | "core"; reason: string; rule: string | null;
-  triggered_by: Record<string, string>; config: Record<string, unknown>; status: "built" | "planned";
+  triggered_by: Record<string, string>; config: Record<string, unknown>; status: "built" | "planned"; source?: string;
 }
 export interface ExcludedCapability { id: string; name: string; reason: string }
 
@@ -94,4 +94,60 @@ export interface ProvenanceNode {
     transform: string; transform_version: string; model: string | null; prompt_hash: string | null;
     details: Record<string, unknown>; created_at: string; inputs: ProvenanceNode[];
   }[];
+}
+
+// --- Phase 2 orchestration
+
+export type TaskStatus = "queued" | "running" | "needs_review" | "approved" | "rejected" | "failed";
+
+export interface Citation { id: string; entity_type: string; entity_id: string; label: string; quality?: number; observed_at?: string | null }
+
+export interface AnalysisOutput {
+  summary: string;
+  findings: { statement: string; evidence: string[]; confidence: number }[];
+  recommendations: { action: string; rationale: string; evidence: string[] }[];
+  caveats: string[];
+}
+
+export interface Review {
+  verdict: "pass" | "revise" | "fail"; score: number;
+  finding_checks: { index: number; supported: boolean; note: string }[]; issues: string[];
+  model?: string | null; prompt_hash?: string | null;
+}
+
+export interface ConfidenceBreakdown {
+  reviewer_score: number; reviewer_verdict: string | null; citation_validity: number; data_quality: number;
+  weights: Record<string, number>; low_confidence: boolean;
+}
+
+export interface ModelCall {
+  id: string; ts: string; client_id: string | null; task_id: string | null; task_class: string; provider: string; model: string;
+  prompt_hash: string; status: string; stop_reason: string | null; input_tokens: number; output_tokens: number;
+  cache_read_tokens: number; cache_write_tokens: number; cost_usd: number; latency_ms: number; error: string | null;
+}
+
+export interface AgentTask {
+  id: string; client_id: string | null; agent: string; capability_id: string | null; status: TaskStatus;
+  idempotency_key: string; input: Record<string, unknown>; attempts: number; max_attempts: number;
+  next_attempt_at: string | null; last_error: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  output: Record<string, any> | null;
+  citations: Citation[]; review: Review | null; confidence: number | null; confidence_breakdown: ConfidenceBreakdown | null;
+  model: string | null; prompt_hash: string | null; created_by: string; created_at: string;
+  started_at: string | null; finished_at: string | null; decided_by: string | null; decided_at: string | null; decision_note: string | null;
+}
+
+export interface AgentTaskDetail extends AgentTask { model_calls: ModelCall[] }
+
+export interface ClientAgent { name: string; title: string; description: string; capability_id: string; input_schema: Record<string, string>; enabled: boolean }
+
+export interface MappingSuggestion {
+  id: string; deployment_id: string; task_id: string; action: "add" | "remove" | "change_tier"; capability_id: string;
+  tier: string | null; justification: string; confidence: number | null; status: "pending" | "accepted" | "rejected" | "stale";
+  decided_by: string | null; decided_at: string | null; decision_note: string | null; created_at: string;
+}
+
+export interface UsageClient {
+  client_id: string | null; client: string; calls: number; input_tokens: number; output_tokens: number; cost_usd: number;
+  budget_usd?: number; remaining_usd?: number; breakdown: { model: string; task_class: string; calls: number; cost_usd: number }[];
 }
