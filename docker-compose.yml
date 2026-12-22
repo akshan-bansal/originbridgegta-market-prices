@@ -44,5 +44,15 @@ services:
     depends_on:
       db: {condition: service_healthy}
 
+  operations:
+    build: ./backend
+    command: ["iaes-ops", "run-due", "--loop", "--interval", "300"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db: {condition: service_healthy}
+
 volumes:
   pgdata:

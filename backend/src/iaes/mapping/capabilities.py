@@ -45,15 +45,15 @@ _CAPS = [
                "Threshold and %-move monitoring by commodity and region.", built=True),
     Capability("C13", "Buyer-supplier matching", 3, "procurement", "Ranked matches with explanations.", built=True),
     Capability("C14", "Scheduled market surveillance", 4, "operations",
-               "Scheduled agent runs per the deployment.", requires=("C12",)),
+               "Scheduled agent runs per the deployment.", requires=("C12",), built=True),
     Capability("C15", "Supplier follow-up workflows", 4, "operations",
-               "Drafted reminders and information chases."),
+               "Drafted reminders and information chases.", built=True),
     Capability("C16", "Automated document collection", 4, "operations",
-               "Per-supplier checklists; draft requests; parse and validate returned documents."),
+               "Per-supplier checklists; draft requests; parse and validate returned documents.", built=True),
     Capability("C17", "Conditional alerts & opportunities", 4, "operations",
-               "Alerts combining price moves with supplier/buyer conditions."),
+               "Alerts combining price moves with supplier/buyer conditions.", built=True),
     Capability("C18", "Approval inbox", 4, "operations",
-               "Every outbound message or transaction needs a named approver."),
+               "Every outbound message or transaction needs a named approver.", built=True),
 ]
 
 LIBRARY: dict[str, Capability] = {c.id: c for c in _CAPS}

@@ -10,7 +10,7 @@ A client-mapped procurement intelligence pipeline. Each client goes through inta
 | **M2** | Phase 1 frontend: intake, deployment view, dashboard | **Done** |
 | **M3** | Phase 2: model gateway, agent registry, agents, task state, review + confidence | **Done** |
 | **M4** | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | **Done** |
-| M5 | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox, outcomes | Next |
+| **M5** | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox, outcomes | **Done** |
 
 No existing dashboard was found in this folder, so the project started from scratch.
 
@@ -26,11 +26,14 @@ backend/
                      LLM mapping reviewer, eval sets, worker CLI
     procurement/     dossiers, RFQs + quote comparison, landed-cost engine, price monitoring, matching,
                      illustrative reference data (freight lanes, FX, buyer directory)
+    operations/      approval inbox, follow-ups, document collection, conditional alerts, scheduled
+                     surveillance, outcome tracking, worker CLI (iaes-ops)
     api/             API service (FastAPI) and routers
   migrations/        Alembic (includes PostgreSQL append-only trigger on audit_log)
   tests/
 frontend/            React + TypeScript + Vite (port 5173): intake, profile review, deployment, dashboard,
-                     upload, quarantine review, provenance viewer, audit log, agents, tasks, usage
+                     upload, quarantine review, provenance viewer, audit log, agents, tasks, usage,
+                     procurement, approval inbox, outcomes
 samples/             fictional sample client profile, price CSV with deliberate bad rows, RFP, suppliers, quotes
 docker-compose.yml   PostgreSQL + API + on-demand data worker
 ```
@@ -76,10 +79,14 @@ To point it at another API, put `VITE_API_URL=http://localhost:8001` in `fronten
 | Document intake (on `/intake`) | Upload an RFP or email; the intake agent pre-fills a draft profile to confirm field by field |
 | LLM review (on the deployment) | Ask the reviewer for suggestions, then accept or reject each one |
 | Usage (`/usage`) | Spend this month per client against its budget; set budgets |
-| Procurement (`/clients/:id/procurement`) | Price-monitoring events (acknowledge or dismiss), RFQs, landed-cost tables, dossiers and matching, for the capabilities the deployment enables |
+| Procurement (`/clients/:id/procurement`) | Surveillance, alerts, pending approvals, price-monitoring events (acknowledge or dismiss), RFQs, landed-cost tables, dossiers and matching, for the capabilities the deployment enables |
 | RFQ (`/rfqs/:id`) | Draft document (never sent), invited suppliers, quotes with their source, record a quote, compare |
 | Landed cost (`/landed-cost/:id`) | Ranked table with the cost breakdown per option, flags, vs target and vs market; per-row explanation, sensitivity tornado and break-even price |
 | Dossier (`/dossiers/:id`) | Recommendation, risk, compliance and tariffs, certifications, document checklist, quotes, benchmarks, logistics, approved agent findings |
+| Approval inbox (`/inbox`) | Every drafted message, RFQ dispatch and PO with recipients, amount and the named approvers; approve, reject (note required) or cancel. Nothing is ever sent |
+| Operations (on procurement) | Surveillance runs with their steps and "Run now", alerts and opportunities (act or dismiss), this client's pending approvals and "Draft follow-ups" |
+| Documents (on the dossier) | Checklist per supplier: draft a request, record a returned file with automatic checks, verify or reject |
+| Outcomes (on an approved deployment) | Savings vs baseline, alert precision, response rates, agent acceptance; a row per capability and per rule; record a snapshot |
 
 There is no login yet: the "Acting as" field in the top bar is sent as `X-Actor` on every change and recorded in the audit log. Writes are refused until it is filled in.
 
@@ -116,9 +123,9 @@ $env:IAES_MODEL_PROVIDER = "anthropic"
 Deterministic tools in `iaes.procurement`. Each one only runs when the client's approved deployment enables its capability. Each stores the inputs it used and writes a provenance record, so any figure traces back to the quotes, price observations, FX rates and reference rows behind it.
 
 - **Supplier dossiers (C9)** `POST /clients/{id}/dossiers`: certifications against the client's requirements, sanctions and tariffs for the origin, a risk rating with reasons, quote history, market benchmarks, freight lanes to the client's sites, approved agent findings that cite the supplier, a document checklist and a recommendation (`ready`, `needs_documents`, `do_not_source`). Versioned.
-- **RFQs (C10)** `POST /clients/{id}/rfqs`: drafted from the demand profile (quantity defaults to one order: annual volume ÷ order frequency). Invites eligible suppliers only; sanctioned or excluded origins are refused. **Drafting sends nothing.** Dispatch goes through the approval inbox in M5. People record the quotes they receive, with their source (`POST /rfqs/{id}/quotes`).
+- **RFQs (C10)** `POST /clients/{id}/rfqs`: drafted from the demand profile (quantity defaults to one order: annual volume ÷ order frequency). Invites eligible suppliers only; sanctioned or excluded origins are refused. **Drafting sends nothing.** Dispatch goes through the approval inbox (Phase 4). People record the quotes they receive, with their source (`POST /rfqs/{id}/quotes`).
 - **Quote comparison and landed cost (C11)** `POST /rfqs/{id}/comparison` or `POST /clients/{id}/landed-cost` for what-ifs. Normalises every option to a delivered cost per tonne in the client's currency: goods, freight, insurance, duty (on the FOB value), port, inland, broker, and the credit value of payment terms. What is included depends on the Incoterm (2020). Rows are ranked, flagged (expired, partial quantity, unrequested Incoterm, missing certifications, lead time; sanctioned origins are not ranked) and compared with the client's target and the local market price. Each row carries a one-at-a-time sensitivity (price ±10%, FX ±5%, freight ±20%, insurance ±50%, tariff +10 pts, inland ±25%) and a break-even supplier price.
-- **Price monitoring (C12)**: approving a deployment provisions rules per commodity and province: a % move over 28 days at the client's alert threshold, and the target price as a ceiling. `POST /clients/{id}/monitors/evaluate` raises one event per rule and observation, citing the observations. People acknowledge or dismiss events (dismissing needs a note); M5 turns this into alert precision.
+- **Price monitoring (C12)**: approving a deployment provisions rules per commodity and province: a % move over 28 days at the client's alert threshold, and the target price as a ceiling. `POST /clients/{id}/monitors/evaluate` raises one event per rule and observation, citing the observations. People acknowledge or dismiss events (dismissing needs a note); Those decisions become alert precision in the outcomes report.
 - **Matching (C13)** `GET /clients/{id}/matches?commodity=`: suppliers ranked on status, certifications, origin, logistics and risk, with reasons. Excluded suppliers say why. Sellers are matched against a fictional reference buyer directory; no client's private profile is ever used for another client.
 - **FX**: `GET/PUT /fx`. Load the illustrative reference rates with `iaes-data seed-fx`.
 
@@ -127,6 +134,23 @@ Deterministic tools in `iaes.procurement`. Each one only runs when the client's 
 ```powershell
 .venv\Scripts\iaes-data seed-suppliers
 .venv\Scripts\iaes-data seed-procurement --client-id <sample client id>   # FX, urea RFQ + quotes, comparison, dossiers, monitoring
+```
+
+## Agentic operations (Phase 4)
+
+**Hard rule: nothing in this build can send or transact.** Agents have read-only tools (a test checks every registered tool). Every outbound message, RFQ dispatch, purchase order or payment is an `OutboundAction` in the approval inbox, waiting for a named approver from the deployment's approval rules. There is no delivery channel: an approved item is recorded and held (`delivery_status: held: no delivery channel in this build`). Every draft and decision is in the audit log with its provenance.
+
+- **Approval inbox (C18)** `GET /inbox`, `POST /outbound/{id}/decision` (approve, reject with a note, or cancel by the drafter). The approver must be named in the rules (`external_comms` for messages, `transactions` for POs and payments; a PO over a spend threshold needs that threshold's approvers) and cannot be the drafter. Queue items with `POST /rfqs/{id}/dispatch` (one per invited supplier) and `POST /landed-cost/{id}/purchase-order`. A pending duplicate is not drafted twice.
+- **Supplier follow-ups (C15)** `POST /clients/{id}/followups/draft`: reminders to invited suppliers who missed an approved RFQ's response date, requests to extend a top-ranked quote that expires within 7 days, and information chases for suppliers whose dossier needs documents (when C16 is off).
+- **Document collection (C16)**: a per-supplier checklist from the latest dossier (`POST /clients/{id}/suppliers/{sid}/documents/checklist`), a drafted request for missing or rejected items (marked requested only once approved), `POST /supplier-documents/{id}/receive` (file upload with automatic checks: type, size, PDF header, expiry, matching document type) and `/verify` (accepting with failed checks, or rejecting, needs a note).
+- **Conditional alerts and opportunities (C17)** `POST /clients/{id}/alerts/evaluate`: a price signal combined with another condition. Market above target while a valid ranked quote lands below it (opportunity, with the estimated saving); a price event on a commodity with at most one usable qualified supplier; the best quote expiring soon. Acting or dismissing (with a note) feeds alert precision.
+- **Scheduled surveillance (C14)**: each run checks monitors, raises alerts, drafts follow-ups and document requests, and records an outcomes snapshot. Steps skip capabilities the deployment does not enable. The cadence comes from the deployment (daily when the client monitors the market, weekly otherwise). `IAES_SURVEILLANCE_AGENT_TASKS=1` also queues a market-agent task per run (off by default because it costs model calls). `POST /clients/{id}/surveillance/run` runs one now.
+- **Outcomes** `GET /deployments/{id}/outcomes`, `POST .../outcomes/snapshot`: per enabled capability, what it produced and the human feedback on it, then rolled up per mapping rule so the rule table can be tuned from evidence. Headline: savings vs baseline landed cost (`PUT /clients/{id}/baselines/{commodity}`; without one, the client's target price is used and flagged), alert precision (C12 + C17), supplier RFQ response rate, agent outputs accepted vs rejected, and messages sent (always 0).
+
+```powershell
+.venv\Scripts\iaes-ops due                      # which clients are due a run
+.venv\Scripts\iaes-ops run-due --loop           # the scheduler (docker-compose runs this as `operations`)
+.venv\Scripts\iaes-ops run --client-id <id>     # one run now
 ```
 
 ## Run with PostgreSQL (Docker)

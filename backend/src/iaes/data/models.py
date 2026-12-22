@@ -496,3 +496,129 @@ class MonitorEvent(TimestampMixin, Base):
     decided_by: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+# --------------------------------------------------------------------------- phase 4: agentic operations
+
+
+class OutboundAction(TimestampMixin, Base):
+    """Anything that would leave the system (message, RFQ dispatch, PO, payment). Drafted, then queued for a
+    named approver. This build has no delivery channel: approval never sends anything."""
+
+    __tablename__ = "outbound_actions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # message|rfq_dispatch|purchase_order|payment
+    capability_id: Mapped[str] = mapped_column(String(4), nullable=False)  # which capability drafted it
+    purpose: Mapped[str] = mapped_column(String(60), nullable=False)  # e.g. rfq_reminder, document_request
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    recipients: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    related_type: Mapped[str | None] = mapped_column(String(40))
+    related_id: Mapped[str | None] = mapped_column(String(36))
+    supplier_id: Mapped[str | None] = mapped_column(ForeignKey("suppliers.id"))
+    amount: Mapped[float | None] = mapped_column(Float)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    approver_group: Mapped[str] = mapped_column(String(20), nullable=False)  # external_comms|transactions
+    allowed_approvers: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending_approval", index=True)
+    # pending_approval|approved|rejected|cancelled
+    delivery_status: Mapped[str] = mapped_column(String(30), nullable=False, default="not_sent")
+    drafted_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    surveillance_run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+
+
+class SupplierDocument(TimestampMixin, Base):
+    """One item on a supplier's document checklist for a client: requested, received, verified or rejected."""
+
+    __tablename__ = "supplier_documents"
+    __table_args__ = (UniqueConstraint("client_id", "supplier_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="missing")
+    # missing|requested|received|verified|rejected
+    file_name: Mapped[str | None] = mapped_column(String(300))
+    file_sha256: Mapped[str | None] = mapped_column(String(64))
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    checks: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    requested_action_id: Mapped[str | None] = mapped_column(String(36))
+    received_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    verified_by: Mapped[str | None] = mapped_column(String(120))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class Alert(TimestampMixin, Base):
+    """A conditional alert or opportunity: a price signal combined with supplier/quote conditions."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("client_id", "dedupe_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # alert|opportunity
+    rule: Mapped[str] = mapped_column(String(60), nullable=False)  # which condition set fired
+    commodity_code: Mapped[str | None] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    conditions: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    value_estimate: Mapped[float | None] = mapped_column(Float)  # e.g. saving per year, in currency
+    currency: Mapped[str | None] = mapped_column(String(3))
+    dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")  # open|acted|dismissed
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    surveillance_run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+
+
+class SurveillanceRun(Base):
+    """One scheduled (or manual) surveillance pass for a client."""
+
+    __tablename__ = "surveillance_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    deployment_id: Mapped[str] = mapped_column(ForeignKey("client_deployments.id"), nullable=False)
+    trigger: Mapped[str] = mapped_column(String(20), nullable=False)  # schedule|manual
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")  # running|completed|failed
+    steps: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    triggered_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class OutcomeBaseline(TimestampMixin, Base):
+    """The client's baseline landed cost for a commodity (what they pay today), used to measure savings."""
+
+    __tablename__ = "outcome_baselines"
+    __table_args__ = (UniqueConstraint("client_id", "commodity_code"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    commodity_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    landed_cost: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    source: Mapped[str] = mapped_column(String(300), nullable=False)
+    set_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class OutcomeSnapshot(Base):
+    """A recorded outcomes report for a deployment at a point in time."""
+
+    __tablename__ = "outcome_snapshots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    deployment_id: Mapped[str] = mapped_column(ForeignKey("client_deployments.id"), nullable=False, index=True)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    report: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    recorded_by: Mapped[str] = mapped_column(String(120), nullable=False)

@@ -7,6 +7,7 @@ import { ClientList, ClientView } from "./pages/Clients";
 import Dashboard from "./pages/Dashboard";
 import DeploymentView from "./pages/DeploymentView";
 import DossierView from "./pages/DossierView";
+import Inbox from "./pages/Inbox";
 import Intake from "./pages/Intake";
 import LandedCostView from "./pages/LandedCostView";
 import Procurement from "./pages/Procurement";
@@ -23,6 +24,7 @@ export const NAV: { to: string; label: string }[] = [
   { to: "/clients", label: "Clients" },
   { to: "/intake", label: "Intake" },
   { to: "/tasks", label: "Tasks" },
+  { to: "/inbox", label: "Inbox" },
   { to: "/upload", label: "Upload" },
   { to: "/quarantine", label: "Quarantine" },
   { to: "/provenance", label: "Provenance" },
@@ -79,6 +81,7 @@ export default function App() {
           <Route path="/rfqs/:rfqId" element={<RfqView />} />
           <Route path="/landed-cost/:scenarioId" element={<LandedCostView />} />
           <Route path="/dossiers/:dossierId" element={<DossierView />} />
+          <Route path="/inbox" element={<Inbox />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

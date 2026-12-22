@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { get, post } from "../api";
 import type { AgentTaskDetail, Deployment, EnabledCapability, MappingSuggestion } from "../types";
 import { Confidence, ErrorBox, Loading, Page, StatusBadge, TierBadge, fmtDateTime, useAction, useLoad } from "../ui";
+import { Outcomes } from "./Operations";
 
 const PHASES: Record<number, string> = { 1: "Phase 1 · Data foundation", 2: "Phase 2 · Agents", 3: "Phase 3 · Procurement intelligence", 4: "Phase 4 · Operations" };
 
@@ -156,6 +157,8 @@ export default function DeploymentView() {
           </table>
         )}
       </div>
+
+      {d.status === "approved" && <Outcomes deploymentId={d.id} />}
 
       <LlmReview d={d} onChange={reload} />
 

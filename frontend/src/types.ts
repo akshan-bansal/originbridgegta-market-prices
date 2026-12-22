@@ -224,3 +224,46 @@ export interface Match {
 }
 
 export interface Matches { client_id: string; commodity: string; side: string; weights: Record<string, number>; matches: Match[]; basis: string }
+
+// --- Phase 4 operations
+
+export interface OutboundAction {
+  id: string; client_id: string; kind: "message" | "rfq_dispatch" | "purchase_order" | "payment"; capability_id: string;
+  purpose: string; subject: string; body: string; recipients: string[]; related_type: string | null; related_id: string | null;
+  supplier_id: string | null; amount: number | null; currency: string | null; approver_group: string; allowed_approvers: string[];
+  status: "pending_approval" | "approved" | "rejected" | "cancelled"; delivery_status: string; drafted_by: string;
+  decided_by: string | null; decided_at: string | null; decision_note: string | null; surveillance_run_id: string | null; created_at: string;
+}
+
+export interface Alert {
+  id: string; client_id: string; kind: "alert" | "opportunity"; rule: string; commodity_code: string | null; title: string; body: string;
+  conditions: { condition: string; ref: string }[]; value_estimate: number | null; currency: string | null;
+  status: "open" | "acted" | "dismissed"; decided_by: string | null; decided_at: string | null; decision_note: string | null;
+  surveillance_run_id: string | null; created_at: string;
+}
+
+export interface SurveillanceRun {
+  id: string; client_id: string; deployment_id: string; trigger: string; started_at: string; finished_at: string | null;
+  status: string; steps: { step: string; capability: string; status: string; new?: number; items?: string[]; detail?: string }[];
+  summary: Record<string, number>; error: string | null; triggered_by: string;
+}
+
+export interface SupplierDocument {
+  id: string; client_id: string; supplier_id: string; name: string; status: string; file_name: string | null; file_sha256: string | null;
+  expires_at: string | null; checks: { check: string; ok: boolean; detail: string }[]; requested_action_id: string | null;
+  received_at: string | null; verified_by: string | null; note: string | null;
+}
+
+export interface CapabilityOutcome {
+  id: string; name: string; tier: string; rule: string | null; source: string; status: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  metrics: Record<string, any>; feedback: { positive: number; negative: number; rate: number | null }; measured: boolean;
+}
+
+export interface OutcomesReport {
+  client_id: string; deployment_id: string; deployment_version: number; ruleset_version: string; computed_at: string;
+  headline: { annual_savings_found: number | null; currency: string | null; alert_precision: number | null; supplier_response_rate: number | null;
+    agent_outputs_accepted: number; agent_outputs_rejected: number; outbound_sent: number };
+  capabilities: CapabilityOutcome[];
+  rules: { rule: string; capabilities: string[]; positive: number; negative: number; rate: number | null; evidence: number }[];
+}

@@ -193,3 +193,15 @@ ul.events li.dismissed { border-left-color: #c8ccd4; color: var(--muted); }
 ol.matches li { margin-bottom: 8px; }
 ol.matches li.excluded { color: var(--muted); }
 table.landed td:last-child { min-width: 220px; }
+
+/* Phase 4 operations */
+.card.outbound { border-left: 3px solid var(--warn); margin: 8px 0; }
+.card.outbound.approved { border-left-color: var(--ok); }
+.card.outbound.rejected, .card.outbound.cancelled { border-left-color: #c8ccd4; }
+pre.doc { white-space: pre-wrap; background: #f6f7f9; padding: 8px 10px; border-radius: var(--radius); font-size: 12.5px; max-height: 320px; overflow: auto; }
+ul.events li.opportunity { border-left-color: var(--ok); }
+tr.clickable { cursor: pointer; }
+table.docs td:last-child { min-width: 300px; }
+.warnText { color: var(--warn); }
+.outcomes .stats { flex-wrap: wrap; }
+button.linklike { background: none; border: none; color: var(--accent, #2457c5); padding: 0; cursor: pointer; }

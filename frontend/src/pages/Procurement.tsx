@@ -4,6 +4,7 @@ import { get, patch, post } from "../api";
 import type {
   ClientDetail, DossierListItem, Matches, MonitorEvent, MonitorRule, Rfq, ScenarioListItem, Supplier,
 } from "../types";
+import { Alerts, ClientInbox, Surveillance } from "./Operations";
 import { ErrorBox, Loading, Page, StatusBadge, TraceLink, fmtDateTime, fmtNum, useAction, useLoad } from "../ui";
 
 const REC_CLASS: Record<string, string> = { ready: "ok", needs_documents: "warn", do_not_source: "bad" };
@@ -213,6 +214,7 @@ function Matching({ clientId, commodities, enabled }: { clientId: string; commod
 export default function Procurement() {
   const { clientId = "" } = useParams();
   const { client, dep, profile, enabled } = useClientContext(clientId);
+  const [opsVersion, setOpsVersion] = useState(0);
   if (client.loading && !client.data) return <Loading />;
   if (!client.data) return <ErrorBox error={client.error} />;
   const commodities = profile?.data.demand_lines.map((l) => l.commodity_code) ?? [];
@@ -225,7 +227,12 @@ export default function Procurement() {
       {!dep ? <p className="muted">The client needs an approved deployment first.</p> : (
         <>
           <p className="muted">Deployment v{dep.version}. Every figure links back to the quotes, prices, rates and reference rows it came from.</p>
-          {enabled.has("C12") && <Monitoring clientId={clientId} />}
+          {enabled.has("C14") && <Surveillance clientId={clientId} onRun={() => setOpsVersion((v) => v + 1)} />}
+          {enabled.has("C12") && <Monitoring key={`m${opsVersion}`} clientId={clientId} />}
+          <div className="grid2">
+            {enabled.has("C17") && <Alerts clientId={clientId} version={opsVersion} />}
+            {enabled.has("C18") && <ClientInbox clientId={clientId} version={opsVersion} />}
+          </div>
           <div className="grid2">
             {enabled.has("C10") && <RfqSection clientId={clientId} commodities={commodities} destinations={destinations} />}
             {enabled.has("C11") && <Scenarios clientId={clientId} />}

@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { get } from "../api";
 import type { Dossier } from "../types";
 import { Confidence, ErrorBox, Loading, Page, fmtDate, fmtDateTime, fmtNum, useLoad } from "../ui";
+import { DocumentChecklist } from "./Operations";
 import { RecBadge } from "./Procurement";
 
 export default function DossierView() {
@@ -74,6 +75,7 @@ export default function DossierView() {
           )}
         </div>
       </div>
+      <DocumentChecklist clientId={d.client_id} supplierId={d.supplier_id} />
       {c.open_questions.length > 0 && <div className="card"><h2>Open questions</h2><ul>{c.open_questions.map((q: string) => <li key={q}>{q}</li>)}</ul></div>}
     </Page>
   );

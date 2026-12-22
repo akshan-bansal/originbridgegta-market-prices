@@ -22,6 +22,7 @@ dev = ["pytest>=8"]
 [project.scripts]
 iaes-data = "iaes.data.cli:main"
 iaes-orchestrator = "iaes.orchestrator.cli:main"
+iaes-ops = "iaes.operations.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
