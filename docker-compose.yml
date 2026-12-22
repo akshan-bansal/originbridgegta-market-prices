@@ -1,0 +1,36 @@
+# Local stack: PostgreSQL + API service + data worker (run on demand).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: iaes
+      POSTGRES_PASSWORD: iaes_dev_only
+      POSTGRES_DB: iaes
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iaes"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_CORS_ORIGINS: http://localhost:5173
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  worker:
+    build: ./backend
+    profiles: ["worker"]
+    entrypoint: ["iaes-data"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+    volumes: [./samples:/samples:ro]
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  pgdata:
