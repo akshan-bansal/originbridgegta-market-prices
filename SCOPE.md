@@ -162,7 +162,8 @@ client_summary: >
 ### Phase 4: Agentic operations
 - Scheduled surveillance; supplier follow-ups; document collection; conditional alerts & opportunities
 - **Approval inbox:** every outbound message, RFQ dispatch, PO or payment needs a named approver, and each approval is audited. Agents have no direct send or transact capability.
-- **Done when:** a scheduled run raises an alert, drafts a follow-up, and nothing leaves the system until it is approved.
+- **Outcome tracking (lifecycle stage 6):** record results per client deployment: savings found vs. baseline landed cost, alert precision (acted on / dismissed), supplier response rates, and accepted vs. rejected agent outputs. Report them per capability and per rule, so the rule table and mapper can be tuned from evidence. This is the long-term data moat, deliberately scheduled for M5.
+- **Done when:** a scheduled run raises an alert, drafts a follow-up, and nothing leaves the system until it is approved; and the sample client's deployment shows an outcomes report per capability.
 
 | Milestone | Contents |
 |---|---|
