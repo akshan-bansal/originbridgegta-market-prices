@@ -205,3 +205,8 @@ table.docs td:last-child { min-width: 300px; }
 .warnText { color: var(--warn); }
 .outcomes .stats { flex-wrap: wrap; }
 button.linklike { background: none; border: none; color: var(--accent, #2457c5); padding: 0; cursor: pointer; }
+
+/* M6: dashboard benchmark charts and long source references */
+.chart-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+.benchmark-chart { border-top: 1px dashed var(--line); margin-top: 8px; }
+td.ref { overflow-wrap: anywhere; word-break: break-word; max-width: 260px; }

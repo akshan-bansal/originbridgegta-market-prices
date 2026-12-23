@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setActor } from "../api";
-import { singleSourceRegions } from "../pages/Dashboard";
+import { groupSeries, shortRef, singleSourceRegions } from "../pages/Dashboard";
 import { ChangesCard } from "../pages/DeploymentView";
 import { DemandOutlookCard, TradeCheckCard } from "../pages/Intelligence";
 import { CrossCheckDetail, canAccept } from "../pages/Quarantine";
@@ -104,5 +104,22 @@ describe("re-mapping", () => {
     expect(screen.getByText("Changes from approved v1")).toBeInTheDocument();
     expect(screen.getByText(/Price-sensitive buying should not rest/)).toBeInTheDocument();
     expect(screen.getByText(/keeps running unchanged/)).toBeInTheDocument();
+  });
+});
+
+describe("dashboard charts never mix bases", () => {
+  const pt = (label: string) => ({ x: new Date("2026-11-30"), y: 1, id: "o", label });
+  it("puts the international USD benchmark in its own labelled chart", () => {
+    const g = groupSeries([
+      { name: "AB", points: [pt("CAD/t")] }, { name: "INTL", points: [pt("USD/t")] }, { name: "ON", points: [pt("CAD/t")] },
+    ]);
+    expect(g.map((x) => x.series.map((s) => s.name))).toEqual([["AB", "ON"], ["INTL"]]);
+    expect(g[0].title).toBeNull();
+    expect(g[1].title).toMatch(/^International benchmark \(USD\/t\)/);
+  });
+  it("shortens source URLs in the runs table", () => {
+    expect(shortRef("https://thedocs.worldbank.org/en/doc/abc/related/CMO-Historical-Data-Monthly.xlsx"))
+      .toBe("thedocs.worldbank.org · CMO-Historical-Data-Monthly.xlsx");
+    expect(shortRef("prices_sample.csv")).toBe("prices_sample.csv");
   });
 });

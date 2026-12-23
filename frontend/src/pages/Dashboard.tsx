@@ -17,6 +17,34 @@ export function seriesByRegion(obs: Observation[], metric = "price"): Series[] {
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Regions that are benchmarks on another basis (e.g. World Bank international prices), never plotted with provincial prices. */
+export const BENCHMARK_REGIONS = new Set(["INTL"]);
+
+export interface SeriesGroup { key: string; title: string | null; benchmark: boolean; series: Series[] }
+
+/**
+ * Split series so that one chart never mixes currencies, units or bases: provincial prices in the main chart,
+ * international benchmarks (USD/t) and any other currency/unit in their own, labelled charts.
+ */
+export function groupSeries(series: Series[]): SeriesGroup[] {
+  const groups = new Map<string, SeriesGroup>();
+  for (const s of series) {
+    const label = s.points[0]?.label ?? "";
+    const benchmark = BENCHMARK_REGIONS.has(s.name);
+    const key = `${benchmark ? "benchmark" : "local"}|${label}`;
+    if (!groups.has(key)) groups.set(key, { key, title: null, benchmark, series: [] });
+    groups.get(key)!.series.push(s);
+  }
+  const out = [...groups.values()].sort((a, b) =>
+    Number(a.benchmark) - Number(b.benchmark) || b.series.length - a.series.length);
+  out.forEach((g, i) => {
+    const unit = g.key.split("|")[1].replace(/^\//, "");
+    if (g.benchmark) g.title = `International benchmark (${unit}), not comparable to provincial delivered prices`;
+    else if (i > 0) g.title = `Series in ${unit}`;
+  });
+  return out;
+}
+
 /** Regions whose series (for this metric) no second source covers. */
 export function singleSourceRegions(rows: CoverageRow[], metric: string): Set<string> {
   const by = new Map<string, boolean>();
@@ -33,6 +61,7 @@ function CommodityChart({ c }: { c: Commodity }) {
   const [metric, setMetric] = useState("price");
   const { data, error, loading } = useLoad(() => get<Observation[]>("/observations", { commodity: c.code, limit: 5000 }), [c.code]);
   const series = useMemo(() => seriesByRegion(data ?? [], metric), [data, metric]);
+  const groups = useMemo(() => groupSeries(series), [series]);
   const cov = useLoad(() => get<{ series: CoverageRow[] }>("/cross-check/coverage", { commodity: c.code }), [c.code]);
   const single = useMemo(() => singleSourceRegions(cov.data?.series ?? [], metric), [cov.data, metric]);
   const latest = useMemo(() => series.map((s) => {
@@ -53,14 +82,22 @@ function CommodityChart({ c }: { c: Commodity }) {
       <ErrorBox error={error} />
       {loading && !data ? <Loading /> : (
         <>
-          <LineChart series={series} yLabel={`${c.code} ${metric}`} onPointClick={(p) => nav(`/provenance/observation/${p.id}`)} />
+          {groups.length === 0 && <LineChart series={[]} yLabel={`${c.code} ${metric}`} />}
+          {groups.map((g) => (
+            <div key={g.key} className={g.benchmark ? "benchmark-chart" : undefined}>
+              {g.title && <h3 className="chart-title">{g.title}</h3>}
+              <LineChart series={g.series} yLabel={`${c.code} ${metric}${g.title ? "" : ` (${g.series[0]?.points[0]?.label?.replace(/^\//, "") ?? ""})`}`}
+                onPointClick={(p) => nav(`/provenance/observation/${p.id}`)} />
+            </div>
+          ))}
           {latest.length > 0 && (
             <table className="compact">
               <thead><tr><th>Region</th><th>Latest</th><th>Date</th><th>vs previous</th><th /></tr></thead>
               <tbody>
                 {latest.map(({ region, last, change }) => last && (
                   <tr key={region}>
-                    <td>{region} {single.has(region) && <span className="badge muted" title="No second source covers this series (C21)">single-source</span>}</td>
+                    <td>{region}{BENCHMARK_REGIONS.has(region) && <span className="badge info" title="International benchmark price, on a different basis from provincial delivered prices">intl benchmark</span>}
+                      {single.has(region) && <> <span className="badge muted" title="No second source covers this series (C21)">single-source</span></>}</td>
                     <td>{fmtNum(last.y)} {last.label}</td><td>{last.x.toISOString().slice(0, 10)}</td>
                     <td className={change === null ? "" : change >= 0 ? "up" : "down"}>{change === null ? "—" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`}</td>
                     <td><TraceLink type="observation" id={last.id} /></td>
@@ -74,6 +111,18 @@ function CommodityChart({ c }: { c: Commodity }) {
       )}
     </div>
   );
+}
+
+/** A file name as is; a URL as host + last path segment (the full URL is in the tooltip and the run's provenance). */
+export function shortRef(ref: string | null): string | null {
+  if (!ref || !/^https?:\/\//.test(ref)) return ref;
+  try {
+    const u = new URL(ref);
+    const last = u.pathname.split("/").filter(Boolean).at(-1) ?? "";
+    return `${u.host} · ${decodeURIComponent(last)}`;
+  } catch {
+    return ref;
+  }
 }
 
 export default function Dashboard() {
@@ -128,7 +177,8 @@ export default function Dashboard() {
               <tbody>
                 {runs.data?.map((r) => (
                   <tr key={r.id}>
-                    <td>{fmtDateTime(r.started_at)}</td><td>{srcName(r.source_id)}</td><td>{r.input_ref ?? r.adapter}</td>
+                    <td>{fmtDateTime(r.started_at)}</td><td>{srcName(r.source_id)}</td>
+                    <td className="ref" title={r.input_ref ?? undefined}>{shortRef(r.input_ref) ?? r.adapter}</td>
                     <td>{r.rows_total}</td><td>{r.rows_accepted}</td>
                     <td>{r.rows_quarantined > 0 ? <Link to="/quarantine">{r.rows_quarantined}</Link> : 0}</td>
                   </tr>
