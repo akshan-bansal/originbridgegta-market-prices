@@ -11,6 +11,7 @@ A client-mapped procurement intelligence pipeline. Each client goes through inta
 | **M3** | Phase 2: model gateway, agent registry, agents, task state, review + confidence | **Done** |
 | **M4** | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | **Done** |
 | **M5** | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox, outcomes | **Done** |
+| M6 | Phase 5: live connectors (Statistics Canada, World Bank, Bank of Canada), second-source price check, Demand Intelligence and Trade & Logistics agents | Planned (see SCOPE.md) |
 
 No existing dashboard was found in this folder, so the project started from scratch.
 

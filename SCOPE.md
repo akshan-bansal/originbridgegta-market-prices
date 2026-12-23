@@ -1,7 +1,12 @@
 # Intelligent Agentic Engineering Systems: Client-Mapped Procurement Pipeline
 
-**Scope document, revision 2. Status: DRAFT, awaiting approval. Nothing is built until this is approved.**
-Date: 2026-12-21
+**Scope document, revision 3. Status: M1–M5 built. M6 added 2026-12-22, approved, not yet built.**
+Date: 2026-12-22
+
+Changes from revision 2:
+- New milestone **M6** (§6, Phase 5): live data connectors, a second-source price cross-check, a Demand Intelligence agent, and a separate Trade & Logistics agent. These come from the reference architecture diagram review.
+- Three new capabilities, **C19–C21** (§4.2).
+- A **"Decided against"** list (§7) records ideas from the "agentic logic framework" documents that conflict with the human-approval model.
 
 Changes from revision 1:
 - The product is now centred on **client intake → mapping**, and the four phases are treated as capability modules that get switched on for each client.
@@ -91,6 +96,11 @@ Each field records `value`, `source` (form / document + page / interview), `conf
 | C16 | Automated document collection | P4 | cert requirements |
 | C17 | Conditional alerts & opportunities | P4 | C12 or C13 enabled |
 | C18 | Approval inbox (external comms/transactions) | P4 | always, whenever any Operate-tier capability is on |
+| C19 | Demand intelligence agent *(M6)* | P2 | seller/trader role, recurring orders, or regional exposure |
+| C20 | Trade & logistics agent *(M6)* | P2 | cross-border or multiple origins; C11 landed cost then requires it |
+| C21 | Second-source price cross-check *(M6)* | P1 | price-sensitive or regional monitoring, for each commodity/region that two or more sources cover |
+
+From M6, C7 (Compliance) keeps sanctions, certifications and import eligibility. HS classification, freight and duties move to C20.
 
 ### 4.3 Client Deployment (mapper output)
 ```yaml
@@ -130,7 +140,9 @@ client_summary: >
 
 **Core entities:** Client, DemandProfile (versioned), DemandLine, CapabilityRule, ClientDeployment (versioned), Commodity, Supplier, Source, Observation, ProvenanceRecord, AuditLog (can only be added to), AgentTask, ApprovalRequest.
 
-**Ingestion:** `fetch → parse → normalise → validate (schema, range, staleness, duplicate, outlier) → accept | quarantine → audit`. Quarantined rows wait in a review queue and are never dropped silently.
+**Ingestion:** `fetch → parse → normalise → validate (schema, range, staleness, duplicate, outlier, second-source from M6) → accept | quarantine → audit`. Quarantined rows wait in a review queue and are never dropped silently.
+
+**Data sources (from M6):** live connectors run as scheduled ingestion adapters, so their rows go through the same validation, quarantine and provenance as uploaded files. Each source records its licence and terms in `Source.licence`.
 
 **Agent runtime:** we host the agent loop ourselves on the Claude Messages API. The default model is Claude Opus 5.5 (`claude-opus-5-5`), behind a model gateway with a mock provider for tests. Hosting it ourselves lets the approval gate stop every external action, and agents can only reach our own data through tools we write.
 
@@ -165,6 +177,26 @@ client_summary: >
 - **Outcome tracking (lifecycle stage 6):** record results per client deployment: savings found vs. baseline landed cost, alert precision (acted on / dismissed), supplier response rates, and accepted vs. rejected agent outputs. Report them per capability and per rule, so the rule table and mapper can be tuned from evidence. This is the long-term data moat, deliberately scheduled for M5.
 - **Done when:** a scheduled run raises an alert, drafts a follow-up, and nothing leaves the system until it is approved; and the sample client's deployment shows an outcomes report per capability.
 
+### Phase 5: Live data, cross-checks, demand and trade intelligence *(M6)*
+- **Live source connectors**, built as ingestion adapters with recorded test fixtures (no live network calls in tests). Candidates, to be confirmed against each source's terms:
+  - **Statistics Canada** (Web Data Service): provincial price indexes and farm-input statistics; Canadian International Merchandise Trade data by HS code.
+  - **World Bank** commodity price data ("Pink Sheet"): monthly international prices, including urea and potassium chloride.
+  - **Bank of Canada** (Valet API): daily FX rates into the existing `fx_rates` table, replacing manual FX entry.
+- **Second-source price cross-check (C21):** each new price is compared with the nearest observation for the same commodity and region from a different source, after converting currency and unit. The comparison must be like for like: an international USD monthly benchmark is compared on the size of its move, not its level, against a provincial CAD weekly price.
+  - Disagreement beyond a configurable band (per commodity and source pair) quarantines the row as `source_disagreement`. A reviewer can accept it with a note, like outliers.
+  - A commodity/region with only one source is labelled **single-source** in the UI and API, not quarantined.
+- **Demand Intelligence agent (C19):** provincial demand trends (Statistics Canada), wholesale signals, and SKU-level demand from client-uploaded sales data. It produces a demand outlook per commodity and province, with citations and a confidence score, which feeds RFQ timing (C10) and matching (C13).
+- **Trade & Logistics agent (C20):** HS-code checks, duty rates from the Canadian customs tariff, and freight estimates from client-provided freight quotes or rate sheets (no live freight feed is assumed). Its outputs feed landed-cost scenarios (C11) with citations.
+- **Mapper:** new rules for C19–C21 and a new ruleset version. Existing approved deployments are not changed automatically: re-mapping a confirmed profile produces a new deployment version for approval.
+- **Not included:** an event bus. Scheduled runs and direct calls are enough at current scale. Revisit when there is more than one worker or a real-time feed.
+- **Done when:**
+  - World Bank urea and potash prices and Bank of Canada FX load through the connectors, with provenance back to the source request.
+  - A deliberately wrong feed value is quarantined by the second-source check, and a single-source series is labelled as such.
+  - The sample client's landed-cost scenario uses C20's duty and freight figures with citations.
+  - A demand outlook exists for ON, SK and AB.
+  - Re-mapping the sample client proposes a new deployment version that shows C19–C21 with reasons.
+  - All tests pass using the mock model and recorded connector fixtures.
+
 | Milestone | Contents |
 |---|---|
 | M1 | Phase 1 backend: schemas, ingestion, provenance, audit, intake + mapper API, tests |
@@ -172,6 +204,7 @@ client_summary: >
 | M3 | Phase 2 |
 | M4 | Phase 3 |
 | M5 | Phase 4 |
+| M6 | Phase 5: live connectors, second-source cross-check, Demand Intelligence and Trade & Logistics agents |
 
 Each milestone ends with a demo of the sample client and a passing test suite.
 
@@ -184,6 +217,14 @@ Each milestone ends with a demo of the sample client and a passing test suite.
 - Per-client data isolation and role-based access; secrets kept out of the repo
 - Per-client model budgets and cost logging
 
+### Decided against
+Reviewed 2026-12-22 from the "agentic logic framework" documents (ULF / ALM / ACO chapters). These conflict with the human-approval model or don't fit procurement:
+- **An autonomy target** (e.g. "Autonomy Ratio > 0.85", meaning tasks completed with no human involved). External actions stay at 0% autonomy by design.
+- **Autonomous execution**: smart contracts, token swaps, automated treasury management, or any path where an agent moves money or commits the client.
+- **Millisecond latency targets** (sub-200 ms feedback, ≥10 Hz state sync). Procurement data is daily to monthly, and quotes take days.
+
+Kept from those documents, because they match this design: agents propose and deterministic layers decide; the LLM never overrides hard rules; independent review of agent outputs; tracing every decision end to end; spending limits as circuit breakers; and (new in M6) checking data against a second source.
+
 ---
 
 ## 8. Default assumptions (override any of them)
@@ -191,7 +232,7 @@ Each milestone ends with a demo of the sample client and a passing test suite.
 |---|---|
 | Existing dashboard to preserve | None found in this folder → start from scratch; port it in later if you supply it |
 | Target commodities / provinces | Sample client: urea & potash, Canadian provinces ON/SK/AB |
-| Data feeds | CSV/Excel uploads + manual entry in Phase 1; live feeds added as adapters once named |
+| Data feeds | CSV/Excel uploads + manual entry in Phase 1; from M6, Statistics Canada, World Bank and Bank of Canada connectors |
 | Stack | Python/FastAPI, React/TypeScript, PostgreSQL, Docker Compose |
 | Pilot client | Fictional sample client from §4.4 |
 | Location | This folder (`Documents/New folder`), as a new git repo |
