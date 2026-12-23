@@ -1,0 +1,7 @@
+{"agent": "compliance", "cases": [
+  {"name": "origins and supplier countries checked; restricted origin excluded",
+   "input": {},
+   "checks": [{"type": "status", "value": "needs_review"}, {"type": "cites_entity_type", "value": "reference_data"},
+              {"type": "mentions", "value": "QA"}, {"type": "mentions", "value": "Exclude origin BY"},
+              {"type": "mentions", "value": "verify"}, {"type": "all_citations_valid"}]}
+]}

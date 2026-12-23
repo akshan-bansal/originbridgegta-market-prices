@@ -1,0 +1,38 @@
+{
+  "_note": "Fictional sample client (SCOPE.md 4.4). Not a real company.",
+  "data": {
+    "company": {
+      "name": "Prairie Grow Supply (sample)",
+      "industry": "Agricultural distribution",
+      "role": "buyer",
+      "hq_country": "CA",
+      "operating_regions": ["ON", "SK", "AB"],
+      "size": "mid"
+    },
+    "demand_lines": [
+      {"commodity_code": "UREA", "commodity_name": "Urea 46% N, granular", "spec": "46-0-0 granular",
+       "hs_code": "310210", "annual_volume": 60000, "unit": "t", "order_frequency": "monthly",
+       "target_price": {"max": 620, "currency": "CAD", "unit": "t"}},
+      {"commodity_code": "POTASH", "commodity_name": "Muriate of potash 60% K2O", "spec": "0-0-60 standard",
+       "hs_code": "310420", "annual_volume": 35000, "unit": "t", "order_frequency": "quarterly",
+       "target_price": {"max": 540, "currency": "CAD", "unit": "t"}}
+    ],
+    "geography": {
+      "origins": ["US", "QA"],
+      "destinations": ["Port of Vancouver", "Saskatoon DC", "Hamilton DC"],
+      "destination_country": "CA",
+      "provinces": ["ON", "SK", "AB"]
+    },
+    "commercial": {"incoterms": ["CIF", "FCA"], "payment_terms": "Net 45", "contract_type": "mixed",
+                   "currencies": ["CAD", "USD"]},
+    "compliance": {"certifications": [], "sanctions_restrictions": [], "esg_requirements": [],
+                   "regulated_goods": false},
+    "current_state": {"existing_suppliers": ["Main supplier (unnamed)"],
+                      "pain_points": ["Single supplier dependency", "Landed cost volatility"]},
+    "goals": ["reduce_cost"],
+    "authority": {"external_comms_approvers": ["ops.lead@sample.invalid"],
+                  "transaction_approvers": ["cfo@sample.invalid"],
+                  "spend_thresholds": [{"over": 50000, "currency": "CAD", "approvers": ["cfo@sample.invalid"]}]},
+    "preferences": {"max_tier": "operate", "alert_threshold_pct": 5}
+  }
+}

@@ -1,0 +1,58 @@
+# Local stack: PostgreSQL + API service + agent task worker + data worker (run on demand).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: iaes
+      POSTGRES_PASSWORD: iaes_dev_only
+      POSTGRES_DB: iaes
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iaes"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_CORS_ORIGINS: http://localhost:5173
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  worker:
+    build: ./backend
+    profiles: ["worker"]
+    entrypoint: ["iaes-data"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+    volumes: [./samples:/samples:ro]
+    depends_on:
+      db: {condition: service_healthy}
+
+  orchestrator:
+    build: ./backend
+    command: ["iaes-orchestrator", "process", "--loop", "--interval", "10"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db: {condition: service_healthy}
+
+  operations:
+    build: ./backend
+    command: ["iaes-ops", "run-due", "--loop", "--interval", "300"]
+    environment:
+      IAES_DATABASE_URL: postgresql+psycopg://iaes:iaes_dev_only@db:5432/iaes
+      IAES_MODEL_PROVIDER: ${IAES_MODEL_PROVIDER:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  pgdata:

@@ -1,0 +1,26 @@
+{
+  "dataset": "IAES illustrative compliance reference (NOT legal advice; verify against official sources)",
+  "as_of": "2026-12-01",
+  "importing_country": "CA",
+  "origins": {
+    "US": {"sanctions_status": "none", "trade_agreement": "CUSMA",
+           "tariffs": {"3102": {"rate_pct": 0, "basis": "preferential (illustrative)"}, "3104": {"rate_pct": 0, "basis": "preferential (illustrative)"}, "default": {"rate_pct": 0, "basis": "preferential (illustrative)"}},
+           "notes": ["Certificate of origin needed to claim preferential treatment"]},
+    "QA": {"sanctions_status": "none", "trade_agreement": null,
+           "tariffs": {"3102": {"rate_pct": 0, "basis": "MFN (illustrative)"}, "default": {"rate_pct": 0, "basis": "MFN (illustrative)"}},
+           "notes": ["Ocean freight via Suez or Cape: lead time and insurance vary", "Check vessel and shipping-line screening"]},
+    "MA": {"sanctions_status": "none", "trade_agreement": null,
+           "tariffs": {"default": {"rate_pct": 0, "basis": "MFN (illustrative)"}}, "notes": []},
+    "CN": {"sanctions_status": "none", "trade_agreement": null,
+           "tariffs": {"default": {"rate_pct": 0, "basis": "MFN (illustrative)"}},
+           "notes": ["Export quotas on fertilisers have applied in some seasons"]},
+    "RU": {"sanctions_status": "restricted", "trade_agreement": null,
+           "tariffs": {"default": {"rate_pct": 35, "basis": "surtax (illustrative)"}},
+           "notes": ["Sanctions and surtaxes apply: legal review required before any engagement"]},
+    "BY": {"sanctions_status": "restricted", "trade_agreement": null,
+           "tariffs": {"default": {"rate_pct": 35, "basis": "surtax (illustrative)"}},
+           "notes": ["Potash from this origin is subject to sanctions: do not source"]},
+    "CA": {"sanctions_status": "none", "trade_agreement": "domestic",
+           "tariffs": {"default": {"rate_pct": 0, "basis": "domestic"}}, "notes": []}
+  }
+}

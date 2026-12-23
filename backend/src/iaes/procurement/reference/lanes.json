@@ -1,0 +1,27 @@
+{
+  "dataset": "IAES illustrative freight lanes (NOT carrier quotes; replace with contracted or quoted rates)",
+  "as_of": "2026-12-01",
+  "destinations": {
+    "Port of Vancouver": {"country": "CA", "province": "BC"},
+    "Saskatoon DC": {"country": "CA", "province": "SK"},
+    "Hamilton DC": {"country": "CA", "province": "ON"},
+    "Calgary DC": {"country": "CA", "province": "AB"}
+  },
+  "lanes": [
+    {"origin": "US", "destination": "Saskatoon DC", "mode": "rail", "freight_per_t": 58, "freight_currency": "USD", "insurance_pct": 0.15, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 9},
+    {"origin": "US", "destination": "Hamilton DC", "mode": "rail", "freight_per_t": 44, "freight_currency": "USD", "insurance_pct": 0.15, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 6},
+    {"origin": "US", "destination": "Calgary DC", "mode": "rail", "freight_per_t": 61, "freight_currency": "USD", "insurance_pct": 0.15, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 10},
+    {"origin": "US", "destination": "Port of Vancouver", "mode": "rail", "freight_per_t": 62, "freight_currency": "USD", "insurance_pct": 0.15, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 11},
+    {"origin": "QA", "destination": "Port of Vancouver", "mode": "ocean", "freight_per_t": 48, "freight_currency": "USD", "insurance_pct": 0.30, "port_fees_per_t": 14, "inland_per_t": 0, "transit_days": 32},
+    {"origin": "QA", "destination": "Saskatoon DC", "mode": "ocean + rail via Vancouver", "freight_per_t": 48, "freight_currency": "USD", "insurance_pct": 0.30, "port_fees_per_t": 14, "inland_per_t": 55, "transit_days": 40},
+    {"origin": "QA", "destination": "Calgary DC", "mode": "ocean + rail via Vancouver", "freight_per_t": 48, "freight_currency": "USD", "insurance_pct": 0.30, "port_fees_per_t": 14, "inland_per_t": 47, "transit_days": 38},
+    {"origin": "QA", "destination": "Hamilton DC", "mode": "ocean via St Lawrence", "freight_per_t": 55, "freight_currency": "USD", "insurance_pct": 0.30, "port_fees_per_t": 12, "inland_per_t": 6, "transit_days": 30},
+    {"origin": "CA", "destination": "Saskatoon DC", "mode": "truck", "freight_per_t": 18, "freight_currency": "CAD", "insurance_pct": 0.05, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 2},
+    {"origin": "CA", "destination": "Calgary DC", "mode": "rail", "freight_per_t": 38, "freight_currency": "CAD", "insurance_pct": 0.05, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 4},
+    {"origin": "CA", "destination": "Hamilton DC", "mode": "rail", "freight_per_t": 72, "freight_currency": "CAD", "insurance_pct": 0.05, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 7},
+    {"origin": "CA", "destination": "Port of Vancouver", "mode": "rail", "freight_per_t": 45, "freight_currency": "CAD", "insurance_pct": 0.05, "port_fees_per_t": 0, "inland_per_t": 0, "transit_days": 5},
+    {"origin": "BY", "destination": "Port of Vancouver", "mode": "ocean", "freight_per_t": 60, "freight_currency": "USD", "insurance_pct": 0.40, "port_fees_per_t": 14, "inland_per_t": 0, "transit_days": 45},
+    {"origin": "BY", "destination": "Saskatoon DC", "mode": "ocean + rail via Vancouver", "freight_per_t": 60, "freight_currency": "USD", "insurance_pct": 0.40, "port_fees_per_t": 14, "inland_per_t": 55, "transit_days": 52}
+  ],
+  "defaults": {"cost_of_capital_pct": 7.0, "broker_fee_per_t": 1.5}
+}

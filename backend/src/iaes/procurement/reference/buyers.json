@@ -1,0 +1,9 @@
+{
+  "dataset": "IAES illustrative buyer directory (fictional organisations, for matching on the seller side)",
+  "as_of": "2026-12-01",
+  "buyers": [
+    {"name": "Northern Plains Co-op (sample)", "country": "CA", "province": "SK", "commodity_codes": ["UREA", "POTASH"], "annual_volume_t": 40000, "required_certifications": [], "excluded_origins": ["BY", "RU"]},
+    {"name": "Great Lakes Agri Inputs (sample)", "country": "CA", "province": "ON", "commodity_codes": ["UREA"], "annual_volume_t": 25000, "required_certifications": ["ISO 9001"], "excluded_origins": []},
+    {"name": "Foothills Farm Supply (sample)", "country": "CA", "province": "AB", "commodity_codes": ["POTASH"], "annual_volume_t": 12000, "required_certifications": [], "excluded_origins": ["BY"]}
+  ]
+}

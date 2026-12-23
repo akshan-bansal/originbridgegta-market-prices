@@ -1,0 +1,15 @@
+{
+  "_note": "Fictional quotes for the sample client's urea RFQ. Not real offers. valid_days counts from when they are loaded.",
+  "rfq": {"commodity": "UREA", "destination": "Saskatoon DC"},
+  "quotes": [
+    {"supplier": "Northgate Nitrogen LLC (sample)", "price": 452, "currency": "USD", "unit": "t", "incoterm": "FCA",
+     "named_place": "Enid, OK rail origin", "quantity": 5000, "payment_days": 30, "lead_time_days": 14, "valid_days": 30,
+     "source": "Email from sales@northgate.invalid (sample)"},
+    {"supplier": "Northgate Nitrogen LLC (sample)", "price": 515, "currency": "USD", "unit": "t", "incoterm": "DAP",
+     "named_place": "Saskatoon DC", "quantity": 5000, "payment_days": 30, "lead_time_days": 18, "valid_days": 30,
+     "source": "Email from sales@northgate.invalid (sample), delivered option"},
+    {"supplier": "Gulf Granular Trading (sample)", "price": 392, "currency": "USD", "unit": "t", "incoterm": "CFR",
+     "named_place": "Port of Vancouver", "quantity": 4000, "payment_days": 60, "lead_time_days": 45, "valid_days": 14,
+     "source": "Broker offer sheet forwarded by export@gulfgranular.invalid (sample)"}
+  ]
+}

@@ -1,0 +1,8 @@
+{"agent": "quant", "cases": [
+  {"name": "gap to target per region",
+   "input": {},
+   "checks": [{"type": "status", "value": "needs_review"}, {"type": "min_findings", "value": 6},
+              {"type": "cites_entity_type", "value": "demand_profile"}, {"type": "cites_entity_type", "value": "observation"},
+              {"type": "mentions", "value": "target"}, {"type": "all_citations_valid"},
+              {"type": "verdict_in", "value": ["pass"]}]}
+]}
