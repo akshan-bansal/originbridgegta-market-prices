@@ -77,6 +77,7 @@ class DeploymentOut(ORM):
 class ProposeOut(BaseModel):
     deployment: DeploymentOut
     warnings: list[str]
+    changes: dict[str, Any] | None = None  # vs the client's current approved deployment
 
 
 class DecisionIn(BaseModel):
@@ -232,6 +233,7 @@ class ObservationOut(ORM):
     reviewed_by: str | None
     reviewed_at: datetime | None
     review_note: str | None
+    cross_check: dict[str, Any] | None = None
     created_at: datetime
 
 

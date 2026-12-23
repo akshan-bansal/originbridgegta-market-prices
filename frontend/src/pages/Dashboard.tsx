@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { get } from "../api";
 import LineChart, { type Series } from "../components/LineChart";
-import type { Client, Commodity, IngestionRun, Observation, Source, Supplier } from "../types";
+import type { Client, Commodity, CoverageRow, IngestionRun, Observation, Source, Supplier } from "../types";
 import { ErrorBox, Loading, Page, StatusBadge, TraceLink, fmtDateTime, fmtNum, useLoad } from "../ui";
 
 /** Group accepted price observations of one commodity into one series per region. */
@@ -17,11 +17,24 @@ export function seriesByRegion(obs: Observation[], metric = "price"): Series[] {
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Regions whose series (for this metric) no second source covers. */
+export function singleSourceRegions(rows: CoverageRow[], metric: string): Set<string> {
+  const by = new Map<string, boolean>();
+  for (const r of rows) {
+    if (r.metric !== metric) continue;
+    const key = r.region ?? "(no region)";
+    by.set(key, (by.get(key) ?? true) && r.coverage === "single-source");
+  }
+  return new Set([...by].filter(([, single]) => single).map(([k]) => k));
+}
+
 function CommodityChart({ c }: { c: Commodity }) {
   const nav = useNavigate();
   const [metric, setMetric] = useState("price");
   const { data, error, loading } = useLoad(() => get<Observation[]>("/observations", { commodity: c.code, limit: 5000 }), [c.code]);
   const series = useMemo(() => seriesByRegion(data ?? [], metric), [data, metric]);
+  const cov = useLoad(() => get<{ series: CoverageRow[] }>("/cross-check/coverage", { commodity: c.code }), [c.code]);
+  const single = useMemo(() => singleSourceRegions(cov.data?.series ?? [], metric), [cov.data, metric]);
   const latest = useMemo(() => series.map((s) => {
     const pts = [...s.points].sort((a, b) => b.x.getTime() - a.x.getTime());
     const [last, prev] = pts;
@@ -34,7 +47,7 @@ function CommodityChart({ c }: { c: Commodity }) {
       <div className="row between">
         <h2>{c.name} <small className="muted">{c.code} · per {c.unit}{c.hs_code ? ` · HS ${c.hs_code}` : ""}</small></h2>
         <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="metric">
-          <option value="price">price</option><option value="volume">volume</option>
+          <option value="price">price</option><option value="volume">volume</option><option value="index">index</option>
         </select>
       </div>
       <ErrorBox error={error} />
@@ -47,7 +60,8 @@ function CommodityChart({ c }: { c: Commodity }) {
               <tbody>
                 {latest.map(({ region, last, change }) => last && (
                   <tr key={region}>
-                    <td>{region}</td><td>{fmtNum(last.y)} {last.label}</td><td>{last.x.toISOString().slice(0, 10)}</td>
+                    <td>{region} {single.has(region) && <span className="badge muted" title="No second source covers this series (C21)">single-source</span>}</td>
+                    <td>{fmtNum(last.y)} {last.label}</td><td>{last.x.toISOString().slice(0, 10)}</td>
                     <td className={change === null ? "" : change >= 0 ? "up" : "down"}>{change === null ? "—" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`}</td>
                     <td><TraceLink type="observation" id={last.id} /></td>
                   </tr>

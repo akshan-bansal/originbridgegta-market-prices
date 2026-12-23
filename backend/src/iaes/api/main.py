@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from iaes import __version__
-from iaes.api.routers import clients, data, operations, orchestration, procurement, registry
+from iaes.api.routers import clients, data, intelligence, operations, orchestration, procurement, registry
 from iaes.data.db import init_db
 
 
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(orchestration.router)
     app.include_router(procurement.router)
     app.include_router(operations.router)
+    app.include_router(intelligence.router)
     return app
 
 

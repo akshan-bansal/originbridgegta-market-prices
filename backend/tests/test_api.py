@@ -31,7 +31,7 @@ def test_full_client_lifecycle_and_data_flow(api, sample_profile):
     # 3. map -> proposed deployment
     out = api.post(f"/profiles/{prof2['id']}/map").json()
     dep = out["deployment"]
-    assert dep["status"] == "proposed" and len(dep["capabilities"]) == 16
+    assert dep["status"] == "proposed" and len(dep["capabilities"]) == 19
     assert api.post(f"/deployments/{dep['id']}/decision", json={"decision": "reject"}).status_code == 409
 
     # 4. approve -> provisioning creates the commodity registry
@@ -81,6 +81,6 @@ def test_registry_and_404s(api):
     assert api.get("/suppliers", params={"commodity": "WHEAT"}).json()[0]["id"] == s["id"]
     assert api.get("/clients/nope").status_code == 404
     assert api.get("/provenance/observation/nope").status_code == 404
-    assert len(api.get("/capabilities").json()) == 18
+    assert len(api.get("/capabilities").json()) == 21
     assert api.get("/rules").json()["ruleset_version"]
     assert api.get("/health").json()["status"] == "ok"

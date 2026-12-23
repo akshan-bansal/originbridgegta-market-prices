@@ -238,13 +238,14 @@ def _mock_quant(req) -> MockTurn:  # noqa: ANN001
 
 register(AgentSpec(
     name="compliance", title="Compliance agent", capability_id="C7", task_class="analysis",
-    description="Sanctions, tariffs, origin rules and certification requirements for the client's flows.",
+    description="Sanctions, import eligibility, origin rules and certification requirements for the client's flows.",
     tools=("get_demand_profile", "get_compliance_reference", "list_suppliers"),
     output_schema=ANALYSIS_SCHEMA, validator=AnalysisOutput,
     input_schema={"origin": "Origin country (optional; default: every origin in the profile)", "question": "Optional question"},
     system_prompt=f"""You are the compliance analyst in IAES.
-For each origin the client buys from (and each registered supplier's country), check sanctions status, tariffs for the
-relevant HS heading, preferential-origin documentation and certification requirements. The reference data is
+For each origin the client buys from (and each registered supplier's country), check sanctions status, import
+eligibility, preferential-origin documentation and certification requirements. HS classification, duty rates and
+freight belong to the trade & logistics agent (C20): do not state them. The reference data is
 illustrative: always add a caveat that it must be verified against official sources before acting, and recommend legal
 review for anything restricted.
 {COMMON_RULES}""",
@@ -271,9 +272,8 @@ def _mock_compliance(req) -> MockTurn:  # noqa: ANN001
             findings.append({"statement": f"No reference entry for origin {ref['origin']}.", "evidence": [prof["citation"]],
                              "confidence": 0.3})
             continue
-        t = ref.get("tariff") or {}
-        findings.append({"statement": f"{ref['origin']}: sanctions status {ref['sanctions_status']}, tariff "
-                                      f"{t.get('rate_pct')}% ({t.get('basis')}).",
+        findings.append({"statement": f"{ref['origin']}: sanctions status {ref['sanctions_status']}; import "
+                                      f"eligibility: {ref['import_eligibility']}.",
                          "evidence": [ref["citation"]], "confidence": 0.6})
         if ref["sanctions_status"] != "none":
             recs.append({"action": f"Exclude origin {ref['origin']} pending legal review.",
@@ -284,6 +284,130 @@ def _mock_compliance(req) -> MockTurn:  # noqa: ANN001
     return MockTurn(output={"summary": f"Checked {len(origins)} origin(s) against the compliance reference.",
                             "findings": findings, "recommendations": recs,
                             "caveats": ["Reference data is illustrative; verify against official sources before acting."]})
+
+
+# --------------------------------------------------------------------------- demand intelligence agent (C19)
+
+register(AgentSpec(
+    name="demand", title="Demand intelligence agent", capability_id="C19", task_class="analysis",
+    description="Demand outlook per commodity and province from Statistics Canada trends, wholesale price signals and "
+                "the client's own sales.",
+    tools=("get_demand_profile", "compute_demand_outlook", "get_demand_trends", "get_client_sales"),
+    output_schema=ANALYSIS_SCHEMA, validator=AnalysisOutput,
+    input_schema={"commodity": "Commodity code (optional)", "question": "Optional question"},
+    system_prompt=f"""You are the demand analyst in IAES.
+For each of the client's commodities, give the demand outlook in each province the client covers: direction (up,
+flat or down), the signals behind it (official Statistics Canada shipments trend, provincial wholesale price move,
+the client's own sales) and how far they agree. Use compute_demand_outlook for the direction and confidence; do not
+compute your own. Say when a signal is missing, and that shipments are nutrient totals (N, K2O), a proxy for the
+product. Recommend timing for RFQs (C10) and where to look for buyers or suppliers (C13) only when the outlook
+supports it.
+{COMMON_RULES}""",
+    build_prompt=lambda inp, ctx: _prompt("Give the demand outlook for this client's commodities by province.", inp, ctx),
+))
+
+
+@responder("demand")
+def _mock_demand(req) -> MockTurn:  # noqa: ANN001
+    res = tool_results(req.messages)
+    codes = _codes_from(req)
+    if "compute_demand_outlook" not in res:
+        return MockTurn(tool_calls=[("compute_demand_outlook", {"commodity": c}) for c in codes])
+    findings, recs, caveats = [], [], []
+    for o in res["compute_demand_outlook"]:
+        for region, v in o["regions"].items():
+            if v["direction"] == "unknown":
+                caveats.append(f"No demand signals for {o['commodity']} in {region}.")
+                continue
+            parts = []
+            for sig in v["signals"]:
+                if sig["pct"] is None:
+                    continue
+                name = {"official_trend": "StatCan shipments", "wholesale_signal": "provincial price",
+                        "client_sales": "client sales"}[sig["signal"]]
+                parts.append(f"{name} {sig['pct']}%")
+            findings.append({"statement": f"{o['commodity']} demand in {region} looks {v['direction']} "
+                                          f"({'; '.join(parts)}).",
+                             "evidence": v["citations"], "confidence": v["confidence"]})
+            if v["direction"] == "up" and v["confidence"] >= 0.6:
+                recs.append({"action": f"Bring the next {o['commodity']} RFQ for {region} forward.",
+                             "rationale": "Demand signals agree on rising demand; secure volume before prices firm.",
+                             "evidence": v["citations"]})
+            if not v["signals_agree"]:
+                caveats.append(f"{o['commodity']} {region}: signals disagree, so confidence is lower.")
+    caveats.append("StatCan shipments are nutrient totals by fertilizer year (July to June), a proxy for product demand.")
+    regions = sorted({r for o in res["compute_demand_outlook"] for r in o["regions"]})
+    return MockTurn(output={"summary": f"Demand outlook for {', '.join(codes)} in {', '.join(regions)}.",
+                            "findings": findings, "recommendations": recs, "caveats": caveats})
+
+
+# --------------------------------------------------------------------------- trade & logistics agent (C20)
+
+register(AgentSpec(
+    name="trade", title="Trade & logistics agent", capability_id="C20", task_class="analysis",
+    description="HS checks, Canadian customs tariff duty rates and freight from the client's own quotes and rate sheets.",
+    tools=("get_demand_profile", "get_hs_check", "get_customs_duty", "list_freight_rates"),
+    output_schema=ANALYSIS_SCHEMA, validator=AnalysisOutput,
+    input_schema={"origin": "Origin country (optional)", "question": "Optional question"},
+    system_prompt=f"""You are the trade and logistics analyst in IAES.
+For each demand line, check the client's HS code against the Canadian customs tariff and flag mismatches. For each
+origin, give the duty rate (MFN or preferential, plus any surtax) from get_customs_duty, citing the tariff. For each
+origin and destination, give the freight the client has been quoted (list_freight_rates) and flag lanes with no valid
+quote. Sanctions, certifications and import eligibility belong to the compliance agent (C7): do not assess them.
+{COMMON_RULES}""",
+    build_prompt=lambda inp, ctx: _prompt("Check HS codes, duty and freight for this client's import flows."
+                                          + (f" Origin: {inp['origin']}." if inp.get("origin") else ""), inp, ctx),
+))
+
+
+@responder("trade")
+def _mock_trade(req) -> MockTurn:  # noqa: ANN001
+    res = tool_results(req.messages)
+    if "get_demand_profile" not in res:
+        return MockTurn(tool_calls=[("get_demand_profile", {}), ("list_freight_rates", {"origin_country": None})])
+    prof = res["get_demand_profile"][0]
+    p = prof["profile"]
+    lines = p["demand_lines"]
+    origins = [o for o in p["geography"]["origins"] if o != p["company"].get("hq_country")]
+    if "get_hs_check" not in res:
+        return MockTurn(tool_calls=[("get_hs_check", {"commodity": ln["commodity_code"]}) for ln in lines]
+                        + [("get_customs_duty", {"origin_country": o, "hs_code": ln.get("hs_code")})
+                           for o in origins for ln in lines])
+    findings, recs, caveats = [], [], []
+    for h in res["get_hs_check"]:
+        findings.append({"statement": f"{h['commodity']}: {h['message']}.", "evidence": [h["citation"], h["profile_citation"]],
+                         "confidence": 0.9 if h["status"] == "ok" else 0.6})
+        if h["status"] != "ok" and h.get("suggested"):
+            recs.append({"action": f"Correct the HS code for {h['commodity']} to {h['suggested']}.",
+                         "rationale": h["message"], "evidence": [h["citation"]]})
+    for d in res["get_customs_duty"]:
+        if d["rate_pct"] is None:
+            caveats.append(f"No tariff entry for HS {d['hs_code']} from {d['origin']}.")
+            continue
+        findings.append({"statement": f"Goods of {d['origin']} under {d['tariff_item']}: duty {d['rate_pct']}% "
+                                      f"({d['basis']}).", "evidence": [d["citation"]], "confidence": 0.9})
+    rates = res["list_freight_rates"][0]["rates"]
+    valid = [r for r in rates if r["valid_now"]]
+    for dest in p["geography"]["destinations"]:
+        for o in origins:
+            lane = sorted((r for r in valid if r["origin"] == o and r["destination"] == dest),
+                          key=lambda r: r["freight_per_t"])
+            if lane:
+                r0 = lane[0]
+                findings.append({"statement": f"Freight {o} to {dest}: {r0['freight_per_t']} {r0['currency']}/t by "
+                                              f"{r0['mode']} ({r0['carrier']}), valid until {r0['valid_until']}.",
+                                 "evidence": [r0["citation"]], "confidence": 0.85})
+            else:
+                recs.append({"action": f"Request a freight quote for {o} to {dest}.",
+                             "rationale": "No valid client quote: landed cost falls back to illustrative lanes.",
+                             "evidence": [prof["citation"]]})
+    expired = [r for r in rates if not r["valid_now"]]
+    if expired:
+        caveats.append(f"{len(expired)} freight quote(s) are outside their validity dates and were not used.")
+    caveats.append("Duty from the CBSA customs tariff schedule; anti-dumping and other measures are not in the schedule.")
+    return MockTurn(output={"summary": f"Checked {len(lines)} HS code(s), duty for {len(origins)} origin(s) and "
+                                       f"{len(valid)} valid freight quote(s).",
+                            "findings": findings, "recommendations": recs, "caveats": caveats})
 
 
 # --------------------------------------------------------------------------- independent reviewer (C8)

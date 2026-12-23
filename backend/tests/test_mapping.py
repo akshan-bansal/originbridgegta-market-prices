@@ -11,7 +11,7 @@ def ids(result):
 def test_worked_example_matches_scope(sample_profile):
     r = map_profile(DemandProfileData.model_validate(sample_profile))
     # SCOPE.md 4.4: C1-C12 + operations; C13 and C16 left off with reasons.
-    assert ids(r) == {f"C{i}" for i in range(1, 13)} | {"C14", "C15", "C17", "C18"}
+    assert ids(r) == {f"C{i}" for i in range(1, 13)} | {"C14", "C15", "C17", "C18", "C19", "C20", "C21"}
     excluded = {c["id"]: c["reason"] for c in r.excluded}
     assert set(excluded) == {"C13", "C16"}
     assert all(reason for reason in excluded.values())
@@ -25,7 +25,7 @@ def test_worked_example_matches_scope(sample_profile):
 
 def test_every_capability_is_either_enabled_or_explained(sample_profile):
     r = map_profile(DemandProfileData.model_validate(sample_profile))
-    assert ids(r) | {c["id"] for c in r.excluded} == {f"C{i}" for i in range(1, 19)}
+    assert ids(r) | {c["id"] for c in r.excluded} == {f"C{i}" for i in range(1, 22)}
     assert not ids(r) & {c["id"] for c in r.excluded}
 
 
@@ -62,7 +62,7 @@ def test_domestic_monitor_only_client():
         "preferences": {"max_tier": "monitor"},
     })
     r = map_profile(p)
-    assert ids(r) == {"C1", "C2", "C3", "C4", "C8", "C12", "C17"}
+    assert ids(r) == {"C1", "C2", "C3", "C4", "C8", "C12", "C17", "C21"}
     assert {c["id"]: c for c in r.capabilities}["C12"]["config"]["cadence"] == "daily"
 
 

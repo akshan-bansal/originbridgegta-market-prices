@@ -55,6 +55,12 @@ def _config(cap_id: str, p: DemandProfileData) -> dict[str, Any]:
         "C14": {"cadence": "daily" if "monitor_market" in p.goals else "weekly"},
         "C16": {"certifications": p.compliance.certifications},
         "C17": {"threshold_pct": p.preferences.alert_threshold_pct},
+        "C19": {"commodities": codes, "regions": g.provinces},
+        "C20": {"origins": g.origins, "destinations": g.destinations,
+                "hs_codes": {line.commodity_code: line.hs_code for line in p.demand_lines if line.hs_code}},
+        "C21": {"commodities": codes, "regions": g.provinces,
+                "note": "Applies to each commodity/region that two or more sources cover; the rest are labelled "
+                        "single-source"},
     }
     return cfg.get(cap_id, {})
 
@@ -140,10 +146,11 @@ def _summary(p: DemandProfileData, enabled: list[dict], excluded: list[dict]) ->
     by_phase: dict[int, list[str]] = {}
     for c in enabled:
         by_phase.setdefault(c["phase"], []).append(f"{c['name']} ({c['tier']})")
-    phase_names = {1: "Data foundation", 2: "Analysis agents", 3: "Procurement intelligence", 4: "Operations"}
+    phase_names = {1: "Data foundation", 2: "Analysis agents", 3: "Procurement intelligence", 4: "Operations",
+                   5: "Market and trade intelligence"}
     lines = [
         f"{p.company.name} is a {p.company.role} of {codes}. Based on the confirmed demand profile we will switch on "
-        f"{len(enabled)} of 18 capabilities, at most at the '{p.preferences.max_tier}' tier.",
+        f"{len(enabled)} of {len(LIBRARY)} capabilities, at most at the '{p.preferences.max_tier}' tier.",
     ]
     for phase in sorted(by_phase):
         lines.append(f"- {phase_names[phase]}: {', '.join(by_phase[phase])}.")

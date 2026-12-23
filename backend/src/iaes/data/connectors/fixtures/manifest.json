@@ -1,0 +1,29 @@
+{
+ "note": "Recorded responses from the live sources, used by tests and by `--fixtures` runs. Never edited by hand except where 'trimmed' says so.",
+ "recorded_at": "2026-12-22",
+ "fixtures": {
+  "boc_valet_fx.json": {
+   "method": "GET",
+   "url": "https://www.bankofcanada.ca/valet/observations/FXUSDCAD,FXEURCAD/json?start_date=2026-11-01&end_date=2026-12-21",
+   "sha256": "2673e54c0950bbe40fed43f97bffca3571f55a27cfd8ad1097b520432c6d29e8"
+  },
+  "worldbank_cmo_monthly.xlsx": {
+   "method": "GET",
+   "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+   "sha256_original": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+   "trimmed": "Only the 'Monthly Prices' sheet: its 6 title/header/unit rows and the last 24 months (all columns), to keep the fixture small."
+  },
+  "statcan_18100258.json": {
+   "method": "POST",
+   "url": "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromCubePidCoordAndLatestNPeriods",
+   "body": "coordinates 8|11|12 (ON, SK, AB) x 13|14 (nitrogen, other fertilizers), latestN 8",
+   "sha256_original": "0827fe1e34d044557ec1ab346cc89baf490d9dba460763e1d73d5c2e17a4bd3a"
+  },
+  "statcan_32100039.json": {
+   "method": "POST",
+   "url": "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromCubePidCoordAndLatestNPeriods",
+   "body": "coordinates 5|8|9 (ON, SK, AB) x 1|3 (nitrogen, potash) x 4 (July to June), latestN 6",
+   "sha256_original": "45644fc92e21ae21683104cb99a822d66b8968f7c00035cf4c63cf1b695dec9f"
+  }
+ }
+}

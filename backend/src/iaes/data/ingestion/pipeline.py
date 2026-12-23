@@ -69,18 +69,22 @@ def run_ingestion(
     actor: str,
     actor_type: str = "user",
     settings: Settings | None = None,
+    history_ok: bool = False,
+    request: dict[str, Any] | None = None,
 ) -> IngestionRun:
+    """Normalise, validate and store every row. `request` (connectors) describes the source request for provenance;
+    `history_ok` loads old dates from an official series as history instead of quarantining them as stale."""
     settings = settings or get_settings()
     run = IngestionRun(source_id=source.id, adapter=result.adapter, input_ref=result.input_ref,
                        input_sha256=result.sha256, triggered_by=actor)
     session.add(run)
     session.flush()
-    validator = Validator(session, settings, source.id)
+    validator = Validator(session, settings, source.id, history_ok=history_ok)
 
     for idx, raw in enumerate(result.rows, start=1):
         row, _ = _normalise(raw)
         commodity = validator.commodity(row.commodity_code) if row.commodity_code else None
-        conversion = _convert_units(row, commodity.unit) if commodity is not None else {}
+        conversion = _convert_units(row, commodity.unit) if commodity is not None and row.metric != "index" else {}
         commodity = validator.validate(row)
         status = "quarantined" if row.has_errors else "accepted"
         obs = Observation(
@@ -98,6 +102,7 @@ def run_ingestion(
             status=status,
             issues=row.issues,
             raw=jsonable(raw),
+            cross_check=row.cross_check,
         )
         session.add(obs)
         session.flush()  # make accepted rows visible to later duplicate/outlier checks in this batch
@@ -110,7 +115,8 @@ def run_ingestion(
             transform=TRANSFORM,
             transform_version=TRANSFORM_VERSION,
             details={"raw": jsonable(raw), "conversion": conversion, "status": status,
-                     "issues": [i["code"] for i in row.issues]},
+                     "issues": [i["code"] for i in row.issues],
+                     **({"cross_check": row.cross_check} if row.cross_check else {})},
         )
         run.rows_total += 1
         if status == "accepted":
@@ -127,7 +133,7 @@ def run_ingestion(
         derived_from=[provenance.ref("source", source.id)],
         transform=f"adapter.{result.adapter}",
         transform_version="1.0",
-        details={"input_ref": result.input_ref, "sha256": result.sha256},
+        details={"input_ref": result.input_ref, "sha256": result.sha256, **({"request": request} if request else {})},
     )
     audit.record(session, actor=actor, actor_type=actor_type, action="ingestion.completed",
                  entity_type="ingestion_run", entity_id=run.id, after=snapshot(run))

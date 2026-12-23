@@ -79,7 +79,7 @@ def confirm_profile(profile_id: str, session: SessionDep, actor: ActorDep):
 def map_profile(profile_id: str, session: SessionDep, actor: ActorDep):
     profile = get_or_404(session, DemandProfile, profile_id)
     dep, warnings = _lifecycle_call(L.propose_deployment, session, profile, actor=actor)
-    return {"deployment": dep, "warnings": warnings}
+    return {"deployment": dep, "warnings": warnings, "changes": L.changes_from_approved(session, dep)}
 
 
 @router.get("/clients/{client_id}/deployments", response_model=list[S.DeploymentOut])

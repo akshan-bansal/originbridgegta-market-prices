@@ -208,6 +208,9 @@ class Observation(TimestampMixin, Base):
     reviewed_by: Mapped[str | None] = mapped_column(String(120))
     reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     review_note: Mapped[str | None] = mapped_column(Text)
+    # Second-source cross-check result (C21): status agrees|disagrees|single_source|not_comparable, basis, band,
+    # what it was compared with. Null for rows ingested before M6 or rows that failed earlier checks.
+    cross_check: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 # --------------------------------------------------------------------------- provenance & audit
@@ -622,3 +625,50 @@ class OutcomeSnapshot(Base):
     computed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
     report: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     recorded_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+# --------------------------------------------------------------------------- phase 5: client data for demand and trade
+
+
+class ClientSalesRecord(TimestampMixin, Base):
+    """One line of client-uploaded sales (SKU-level demand). Private to the client: never used for another client."""
+
+    __tablename__ = "client_sales"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    upload_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    sku: Mapped[str] = mapped_column(String(80), nullable=False)
+    commodity_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    region: Mapped[str] = mapped_column(String(20), nullable=False)
+    period: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)  # month start
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)  # in the commodity's canonical unit
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    uploaded_by: Mapped[str] = mapped_column(String(120), nullable=False)
+
+
+class FreightRate(TimestampMixin, Base):
+    """A client-provided freight quote or rate-sheet line (C20). No live freight feed is assumed."""
+
+    __tablename__ = "freight_rates"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id"), nullable=False, index=True)
+    upload_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    carrier: Mapped[str | None] = mapped_column(String(200))
+    origin: Mapped[str] = mapped_column(String(2), nullable=False)  # ISO country
+    destination: Mapped[str] = mapped_column(String(120), nullable=False)
+    mode: Mapped[str] = mapped_column(String(60), nullable=False)
+    freight_per_t: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    insurance_pct: Mapped[float | None] = mapped_column(Float)
+    port_fees_per_t: Mapped[float | None] = mapped_column(Float)
+    inland_per_t: Mapped[float | None] = mapped_column(Float)
+    transit_days: Mapped[int | None] = mapped_column(Integer)
+    valid_from: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    valid_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    uploaded_by: Mapped[str] = mapped_column(String(120), nullable=False)

@@ -84,7 +84,8 @@ def create(session: Session, client_id: str, *, commodity: str, actor: str, quan
                                     *[provenance.ref("supplier", s) for s in supplier_ids]],
                       transform="procurement.rfq.draft", transform_version="1.0",
                       details={"quantity_basis": "given" if quantity and line.annual_volume is None else
-                               f"annual volume / {line.order_frequency or 'annual'} periods"})
+                               f"annual volume / {line.order_frequency or 'annual'} periods",
+                               **_demand_note(session, client_id, dep, commodity, destination)})
     audit.record(session, actor=actor, action="rfq.drafted", entity_type="rfq", entity_id=rfq.id,
                  after={k: v for k, v in snapshot(rfq).items() if k != "document"},
                  note="Draft only: nothing was sent")
@@ -202,3 +203,15 @@ def compare(session: Session, rfq: Rfq, actor: str) -> LandedCostScenario:
     sc.summary = {**sc.summary, "rfq_quantity": rfq.quantity,
                   "rfq_cost_best": round(sc.summary["best_total"] * rfq.quantity, 0) if sc.summary["best_total"] else None}
     return sc
+
+
+def _demand_note(session: Session, client_id: str, dep: Any, commodity: str, destination: str) -> dict[str, Any]:
+    """C19 feeds C10: record the demand outlook behind the RFQ's timing (internal only, never in the RFQ text)."""
+    if not any(c["id"] == "C19" for c in dep.capabilities):
+        return {}
+    from iaes.procurement import demand
+
+    o = demand.outlook(session, commodity, client_id=client_id, regions=demand.regions_for(session, client_id))
+    region = C.destination_province(destination)
+    line = demand.outlook_line(o, region)
+    return {"demand_outlook": line, "demand_outlook_region": region} if line else {}

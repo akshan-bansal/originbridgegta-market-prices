@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { get } from "../api";
+import { CAPABILITY_COUNT } from "../types";
 import type { Client, ClientDetail } from "../types";
 import { ErrorBox, Loading, Page, StatusBadge, fmtDateTime, useLoad } from "../ui";
 
@@ -70,7 +71,7 @@ export function ClientView() {
                 {[...data.deployments].reverse().map((d) => (
                   <tr key={d.id}>
                     <td><Link to={`/deployments/${d.id}`}>v{d.version}</Link></td>
-                    <td><StatusBadge status={d.status} /></td><td>{d.capabilities.length} of 18</td><td>{d.decided_by ?? "—"}</td>
+                    <td><StatusBadge status={d.status} /></td><td>{d.capabilities.length} of {CAPABILITY_COUNT}</td><td>{d.decided_by ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

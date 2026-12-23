@@ -11,6 +11,7 @@ A client-mapped procurement intelligence pipeline. Each client goes through inta
 | **M3** | Phase 2: model gateway, agent registry, agents, task state, review + confidence | **Done** |
 | **M4** | Phase 3: dossiers, RFQs, landed cost, monitoring, matching | **Done** |
 | **M5** | Phase 4: surveillance, follow-ups, documents, alerts, approval inbox, outcomes | **Done** |
+| **M6** | Phase 5: live connectors (Statistics Canada, World Bank, Bank of Canada), second-source price check (C21), Demand Intelligence (C19) and Trade & Logistics (C20) agents | **Done** (see "Market and trade intelligence" for what is not covered) |
 
 No existing dashboard was found in this folder, so the project started from scratch.
 
@@ -152,6 +153,59 @@ Deterministic tools in `iaes.procurement`. Each one only runs when the client's 
 .venv\Scripts\iaes-ops run-due --loop           # the scheduler (docker-compose runs this as `operations`)
 .venv\Scripts\iaes-ops run --client-id <id>     # one run now
 ```
+
+## Market and trade intelligence (Phase 5)
+
+**Live connectors.** Each one is an ingestion adapter: it fetches from a public source and sends the rows through the normal validation pipeline. Every row links back to its ingestion run, which records the exact request (method, URL, POST body, time, response size and SHA-256). Each connector's licence is stored on its `Source` record. Re-running a connector skips rows that are already stored unchanged.
+
+| Connector | Endpoint | Loads | Licence (in `Source.licence`) |
+|---|---|---|---|
+| `boc_fx` | Bank of Canada Valet `observations/FXUSDCAD,FXEURCAD/json` | `fx_rates` USD/CAD, EUR/CAD (daily) | Bank of Canada terms: attribution; rates are indicative, not for executing FX trades |
+| `worldbank_pink_sheet` | World Bank CMO historical monthly workbook (the URL changes each month: pass `--param url=...`) | UREA (prill, FOB Middle East) and POTASH (KCl, CFR Brazil), region `INTL`, USD/t | World Bank dataset terms with attribution; the fertilizer series come from third parties (Bloomberg, Green Markets), so **confirm commercial-use terms** before passing them to clients |
+| `statcan_wds` | Statistics Canada WDS `getDataFromCubePidCoordAndLatestNPeriods` | Table 18-10-0258-01 nitrogen fertilizer price index (ON, SK, AB, quarterly) and 32-10-0039-01 N and K2O shipments by fertilizer year | Statistics Canada Open Licence |
+
+HS-level trade data is not connected. The international merchandise trade database (CIMT) has no WDS API: WDS only has HS sections (table 12-10-0099).
+
+```powershell
+.venv\Scripts\iaes-data connectors list
+.venv\Scripts\iaes-data connectors run all                       # live network
+.venv\Scripts\iaes-data connectors run all --mode fixtures       # replays the recorded responses (no network)
+.venv\Scripts\iaes-data connectors run boc_fx --param start=2026-11-01 --param end=2026-12-21
+.venv\Scripts\iaes-data seed-m6 --client-id <id>                 # sample sales + freight rates for C19/C20
+```
+
+The recorded responses live in `backend/src/iaes/data/connectors/fixtures/`; `manifest.json` lists the URL each one came from. Tests use only these fixtures and never the network. The API equivalents are `GET /connectors` and `POST /connectors/{key}/run` (`{"mode": "live" | "fixtures"}`), and the frontend's **Sources** page.
+
+**Second-source check (C21).** Each new price, or price-index row, is compared with a *different* source for the same commodity. If the region and basis are the same, it compares levels after FX (nearest Bank of Canada rate) and unit conversion. If the bases differ (an international benchmark against provincial delivered prices, or a price index), it compares *moves* over the same dates. The bands are set per commodity and source pair in `backend/src/iaes/data/reference/cross_check.json`.
+
+- A disagreement beyond the band is quarantined as `source_disagreement`, but only for commodities whose approved deployment enables C21; elsewhere it is a warning. A reviewer can accept it with a note.
+- A series that no other source covers is labelled single-source (`GET /cross-check/coverage`, and a badge on the dashboard), not quarantined.
+- When a second source agrees with a row flagged as an outlier, the outlier flag is downgraded to a warning, because the move is corroborated.
+- The result is stored on the observation (`cross_check`) and in its provenance.
+
+**Demand intelligence (C19).** `GET /clients/{id}/demand-outlook` gives up, flat or down, with confidence, per commodity and province. It weighs three signals with fixed weights:
+- Statistics Canada fertilizer shipments: nutrient totals, used as a proxy for product demand.
+- The provincial price move over about 12 weeks.
+- The client's own sales, uploaded with `POST /clients/{id}/sales` (CSV: sku, commodity, region, period, quantity, unit). These are private to that client.
+
+Every figure is cited. The `demand` agent explains the outlook; it does not compute it. The outlook is recorded in RFQ provenance (C10, never in the RFQ text) and in match results (C13).
+
+**Trade and logistics (C20).**
+- HS checks and duty use the Canada Customs Tariff, chapter 31, copied from the CBSA schedule on 2026-12-22 (`procurement/reference/customs_tariff.json`): urea 3102.10.00 and potassium chloride 3104.20.00 are Free under MFN and every preferential tariff.
+- The 35% surtax for goods of Russia and Belarus is recorded under `other_measures`.
+- Freight comes from the client's own quotes and rate sheets (`POST /clients/{id}/freight-rates`, CSV). There is no live freight feed.
+- `GET /clients/{id}/trade-check` summarises all of this.
+- When C20 is enabled, landed-cost scenarios (C11, which now requires C20) use these duty and freight figures with citations. The illustrative lane table remains a labelled fallback.
+- The compliance agent (C7) keeps sanctions, certifications and import eligibility, and no longer states duty.
+
+**Re-mapping.** Ruleset `2026.12-m6.1` adds rules R19 to R21. Approved deployments are never changed in place. Re-mapping (`POST /profiles/{id}/map`) proposes a new version, and the response and deployment view list what it adds or removes compared with the approved one, with reasons.
+
+**Not covered:**
+- HS-level trade flows (no API).
+- The World Bank's commercial-use terms for the third-party fertilizer series (still to confirm).
+- The FIPI nitrogen index for SK in Q2 2026 (168.4, a real price spike) is quarantined as an outlier by the existing check, because no second source moved with it. It needs a reviewer.
+- Agents were exercised only with the mock model.
+- Postgres and Docker were not run, because Docker is not installed on the dev machine.
 
 ## Run with PostgreSQL (Docker)
 

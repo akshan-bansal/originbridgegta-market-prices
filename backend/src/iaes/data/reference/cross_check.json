@@ -1,0 +1,46 @@
+{
+  "version": "2026-12-m6.1",
+  "description": "Second-source price cross-check (C21). Bands say how far two sources may disagree before a row is quarantined as source_disagreement. 'level' compares prices after FX and unit conversion; 'move' compares the size of the move over the same dates, used when the bases differ (international benchmark vs provincial delivered price, or a price index).",
+  "defaults": {
+    "level_band_pct": 10.0,
+    "move_band_pts": 15.0,
+    "max_gap_days": 21
+  },
+  "bands": [
+    {
+      "commodity": "UREA",
+      "sources": [
+        "World Bank Pink Sheet",
+        "*"
+      ],
+      "move_band_pts": 20.0,
+      "note": "Prilled urea FOB Middle East moves faster than granular delivered prices in Canada"
+    },
+    {
+      "commodity": "POTASH",
+      "sources": [
+        "World Bank Pink Sheet",
+        "*"
+      ],
+      "move_band_pts": 20.0,
+      "note": "Potassium chloride CFR Brazil vs Canadian delivered"
+    },
+    {
+      "commodity": "FIPI_NITROGEN",
+      "sources": [
+        "Statistics Canada WDS",
+        "*"
+      ],
+      "move_band_pts": 40.0,
+      "note": "Quarterly index of all nitrogen fertilizers paid by farmers lags international urea spot moves"
+    }
+  ],
+  "proxies": {
+    "UREA": [
+      "FIPI_NITROGEN"
+    ]
+  },
+  "benchmark_regions": [
+    "INTL"
+  ]
+}

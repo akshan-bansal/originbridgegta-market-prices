@@ -140,10 +140,32 @@ def propose_deployment(session: Session, profile: DemandProfile, *, actor: str) 
     provenance.record(session, entity_type="client_deployment", entity_id=dep.id,
                       derived_from=[provenance.ref("demand_profile", profile.id, f"version {profile.version}")],
                       transform="mapping.rules", transform_version=result.ruleset_version,
-                      details={"warnings": result.warnings})
+                      details={"warnings": result.warnings, "changes": changes_from_approved(session, dep)})
     audit.record(session, actor=actor, action="deployment.proposed", entity_type="client_deployment",
                  entity_id=dep.id, after=snapshot(dep))
     return dep, result.warnings
+
+
+def changes_from_approved(session: Session, dep: ClientDeployment) -> dict[str, Any] | None:
+    """What this proposal changes relative to the client's current approved deployment (None if there is none).
+    Approved deployments are never changed in place: a new ruleset only shows up through a new proposal."""
+    cur = session.execute(select(ClientDeployment).where(
+        ClientDeployment.client_id == dep.client_id, ClientDeployment.status == "approved",
+        ClientDeployment.id != dep.id).order_by(ClientDeployment.version.desc())).scalars().first()
+    if cur is None:
+        return None
+    old = {c["id"]: c for c in cur.capabilities}
+    new = {c["id"]: c for c in dep.capabilities}
+    key = lambda c: int(c[1:])  # noqa: E731
+    return {
+        "compared_with": {"deployment_id": cur.id, "version": cur.version, "ruleset_version": cur.ruleset_version},
+        "ruleset_changed": cur.ruleset_version != dep.ruleset_version,
+        "added": [{"id": i, "name": new[i]["name"], "reason": new[i]["reason"], "rule": new[i]["rule"]}
+                  for i in sorted(new.keys() - old.keys(), key=key)],
+        "removed": [{"id": i, "name": old[i]["name"]} for i in sorted(old.keys() - new.keys(), key=key)],
+        "tier_changed": [{"id": i, "from": old[i]["tier"], "to": new[i]["tier"]}
+                         for i in sorted(old.keys() & new.keys(), key=key) if old[i]["tier"] != new[i]["tier"]],
+    }
 
 
 def decide_deployment(session: Session, dep: ClientDeployment, *, decision: str, actor: str,

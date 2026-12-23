@@ -12,6 +12,7 @@ from iaes.data.ingestion.normalise import convert_price
 from iaes.data.models import LandedCostScenario, Supplier
 from iaes.data.serialise import snapshot
 from iaes.procurement import common as C
+from iaes.procurement import trade
 from iaes.procurement.costing import CostInputs, break_even_price, inputs_dict, landed_cost, sensitivity
 
 
@@ -34,8 +35,12 @@ class Option:
 
 
 def build_inputs(session: Session, opt: Option, *, destination: str, currency: str, hs_code: str | None,
-                 default_payment_days: int) -> tuple[CostInputs, list[dict[str, Any]], list[str]]:
-    """Cost inputs for one option, the provenance refs they came from, and any warnings."""
+                 default_payment_days: int, client_id: str | None = None,
+                 ) -> tuple[CostInputs, list[dict[str, Any]], list[str]]:
+    """Cost inputs for one option, the provenance refs they came from, and any warnings.
+
+    When the client's deployment enables C20, duty comes from the Canadian customs tariff and freight from the
+    client's own quotes/rate sheets (each cited); the illustrative lane table is only a labelled fallback."""
     refs: list[dict[str, Any]] = []
     warnings: list[str] = []
     price = convert_price(opt.price, opt.unit, "t") if opt.unit != "t" else opt.price
@@ -45,8 +50,24 @@ def build_inputs(session: Session, opt: Option, *, destination: str, currency: s
     if fx_rec:
         refs.append(provenance.ref("fx_rate", fx_rec.id, f"{fx_rec.base}->{fx_rec.quote} {fx_rec.rate} "
                                                          f"as of {fx_rec.as_of.date().isoformat()}"))
+    use_c20 = trade.c20_enabled(session, client_id)
+    client_rate = trade.freight_for(session, client_id, opt.origin, destination) if use_c20 and client_id else None
     ln = C.lane(opt.origin, destination)
-    if ln:
+    if client_rate is not None:
+        refs.append(provenance.ref("freight_rate", client_rate.id,
+                                   f"C20 client rate ({client_rate.carrier or client_rate.mode}) {opt.origin} -> "
+                                   f"{destination}: {client_rate.freight_per_t} {client_rate.currency}/t"))
+        base = ln or {"insurance_pct": 0, "port_fees_per_t": 0, "inland_per_t": 0}
+        ln = {"freight_per_t": client_rate.freight_per_t, "freight_currency": client_rate.currency,
+              "insurance_pct": client_rate.insurance_pct if client_rate.insurance_pct is not None else base["insurance_pct"],
+              "port_fees_per_t": client_rate.port_fees_per_t if client_rate.port_fees_per_t is not None
+              else base["port_fees_per_t"],
+              "inland_per_t": client_rate.inland_per_t if client_rate.inland_per_t is not None else base["inland_per_t"],
+              "transit_days": client_rate.transit_days, "mode": client_rate.mode}
+    elif ln:
+        if use_c20:
+            warnings.append(f"C20: no client freight quote for {opt.origin} -> {destination}; using the illustrative "
+                            "lane table")
         refs.append(C.ref_link("lanes", f"{opt.origin} -> {destination} ({ln['mode']})"))
     else:
         warnings.append(f"No freight lane {opt.origin} -> {destination}: freight, port and inland costs set to 0")
@@ -59,12 +80,24 @@ def build_inputs(session: Session, opt: Option, *, destination: str, currency: s
     freight_fx, ffx_rec = C.fx_rate(session, freight_cur, currency)
     if ffx_rec and (not fx_rec or ffx_rec.id != fx_rec.id):
         refs.append(provenance.ref("fx_rate", ffx_rec.id, f"{ffx_rec.base}->{ffx_rec.quote} {ffx_rec.rate}"))
-    duty_pct, basis = C.duty(opt.origin, hs_code)
-    refs.append(C.ref_link("compliance", f"tariff {opt.origin} HS {hs_code or 'n/a'}: {duty_pct}% {basis}"))
+    tariff = trade.duty_for(opt.origin, hs_code) if use_c20 else None
+    if tariff and tariff["rate_pct"] is not None:
+        duty_pct, basis = tariff["rate_pct"], tariff["basis"]
+        if tariff["ref"]:
+            refs.append(tariff["ref"])
+    else:
+        if tariff:
+            warnings.append(f"C20: {tariff['basis']}; using the illustrative compliance reference")
+        duty_pct, basis = C.duty(opt.origin, hs_code)
+        refs.append(C.ref_link("compliance", f"tariff {opt.origin} HS {hs_code or 'n/a'}: {duty_pct}% {basis}"))
     defaults = C.reference("lanes")["defaults"]
     notes = []
     if opt.freight_per_t is not None:
         notes.append("Freight as quoted by the supplier")
+    elif client_rate is not None:
+        notes.append(f"Freight from the client's rate sheet ({client_rate.carrier or client_rate.mode})")
+    if tariff and tariff["rate_pct"] is not None:
+        notes.append(f"Duty: {basis}")
     i = CostInputs(
         price=price, currency=opt.currency, incoterm=opt.incoterm, fx=fx,
         freight_per_t=opt.overrides.get("freight_per_t", freight), freight_fx=freight_fx,
@@ -115,7 +148,8 @@ def build_scenario(session: Session, *, client_id: str, kind: str, name: str, co
         if not opt.incoterm:
             raise C.ProcurementError(f"{opt.label}: Incoterm is required")
         i, orefs, warnings = build_inputs(session, opt, destination=destination, currency=currency,
-                                          hs_code=line.hs_code, default_payment_days=default_days)
+                                          hs_code=line.hs_code, default_payment_days=default_days,
+                                          client_id=client_id)
         for r in orefs:
             if r not in refs:
                 refs.append(r)
