@@ -140,6 +140,12 @@ def matches(session: Session, client_id: str, commodity: str) -> dict[str, Any]:
     C.demand_line(data, commodity)
     side = C.cap_config(dep, "C13").get("side") or ("find_buyers" if data.company.role != "buyer" else "find_suppliers")
     results = score_suppliers(session, data, commodity) if side == "find_suppliers" else score_buyers(data, commodity)
-    return {"client_id": client_id, "commodity": commodity, "side": side, "weights": WEIGHTS if side == "find_suppliers"
+    demand_note = None
+    if any(c["id"] == "C19" for c in dep.capabilities):  # C19 feeds C13: say how demand is moving
+        from iaes.procurement import demand
+
+        demand_note = demand.outlook_line(demand.outlook(session, commodity, client_id=client_id,
+                                                         regions=demand.regions_for(session, client_id)))
+    return {"client_id": client_id, "commodity": commodity, "side": side, "demand_outlook": demand_note, "weights": WEIGHTS if side == "find_suppliers"
             else {"certifications": 0.4, "region": 0.3, "volume": 0.3}, "matches": results,
             "basis": f"deployment v{dep.version}; lanes {C.ref_id('lanes')}; compliance {C.ref_id('compliance')}"}

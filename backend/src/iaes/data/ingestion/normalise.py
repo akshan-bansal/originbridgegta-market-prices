@@ -20,6 +20,7 @@ COLUMN_ALIASES: dict[str, str] = {
     "currency": "currency", "ccy": "currency",
     "observed_at": "observed_at", "date": "observed_at", "as_of": "observed_at", "timestamp": "observed_at",
     "metric": "metric",
+    "series": "series",
 }
 
 # Canadian provinces/territories by name (extend per engagement).
@@ -89,6 +90,8 @@ def norm_unit(v: Any):
     s = str(v).strip().lower()
     if s.startswith("/") or s.startswith("per "):
         s = s.lstrip("/").removeprefix("per ").strip()
+    if s == "index" or s.startswith("index,"):
+        return "index", None  # price index points (no mass unit)
     if s not in UNIT_KG:
         return None, issue("unit_unknown", f"Unrecognised unit '{v}'", field="unit")
     return UNIT_CANON.get(s, s), None

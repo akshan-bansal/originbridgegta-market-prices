@@ -1,13 +1,30 @@
 import { useState } from "react";
 import { get, post } from "../api";
-import type { Observation } from "../types";
+import type { CrossCheck, Observation } from "../types";
 import { ErrorBox, Loading, Page, TraceLink, fmtDate, fmtNum, useAction, useLoad } from "../ui";
 
 // Mirrors backend validate.OVERRIDABLE: only these issues can be accepted by a reviewer.
-export const OVERRIDABLE = new Set(["outlier", "stale", "duplicate_existing", "conflicting_existing", "date_in_future"]);
+export const OVERRIDABLE = new Set(["outlier", "stale", "duplicate_existing", "conflicting_existing", "date_in_future",
+  "source_disagreement"]);
 
 export function canAccept(o: Observation): boolean {
   return !o.issues.some((i) => (i.severity ?? "error") === "error" && !OVERRIDABLE.has(i.code));
+}
+
+/** What the second-source check (C21) compared this row with. */
+export function CrossCheckDetail({ cc }: { cc: CrossCheck }) {
+  if (cc.status !== "disagrees" && cc.status !== "agrees") return null;
+  return (
+    <div className="small muted cross-check">
+      Second source ({cc.basis === "move" ? "moves" : "levels"}, band ±{cc.band}{cc.unit === "pct" ? "%" : " pts"}):{" "}
+      {cc.compared_with.map((c, k) => (
+        <span key={k}>{k > 0 && "; "}{c.source}{c.region ? ` ${c.region}` : ""}
+          {c.move_pct !== undefined ? ` moved ${c.move_pct >= 0 ? "+" : ""}${c.move_pct}% (${c.from} to ${c.to})` : ` ${fmtNum(c.value)} on ${c.observed_at}`}
+          {c.observation_id && <> <TraceLink type="observation" id={c.observation_id} /></>}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function ReviewRow({ o, onDone }: { o: Observation; onDone: () => void }) {
@@ -34,6 +51,7 @@ function ReviewRow({ o, onDone }: { o: Observation; onDone: () => void }) {
             </li>
           ))}
         </ul>
+        {o.cross_check && <CrossCheckDetail cc={o.cross_check} />}
         <details><summary className="muted small">raw row</summary><pre>{JSON.stringify(o.raw, null, 1)}</pre></details>
       </td>
       <td className="review">

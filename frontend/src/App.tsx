@@ -15,6 +15,7 @@ import ProfileReview from "./pages/ProfileReview";
 import Provenance from "./pages/Provenance";
 import Quarantine from "./pages/Quarantine";
 import RfqView from "./pages/RfqView";
+import Sources from "./pages/Sources";
 import TaskView from "./pages/TaskView";
 import Upload from "./pages/Upload";
 import Usage from "./pages/Usage";
@@ -25,6 +26,7 @@ export const NAV: { to: string; label: string }[] = [
   { to: "/intake", label: "Intake" },
   { to: "/tasks", label: "Tasks" },
   { to: "/inbox", label: "Inbox" },
+  { to: "/sources", label: "Sources" },
   { to: "/upload", label: "Upload" },
   { to: "/quarantine", label: "Quarantine" },
   { to: "/provenance", label: "Provenance" },
@@ -68,6 +70,7 @@ export default function App() {
           <Route path="/intake" element={<Intake />} />
           <Route path="/profiles/:profileId" element={<ProfileReview />} />
           <Route path="/deployments/:deploymentId" element={<DeploymentView />} />
+          <Route path="/sources" element={<Sources />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/quarantine" element={<Quarantine />} />
           <Route path="/provenance" element={<Provenance />} />

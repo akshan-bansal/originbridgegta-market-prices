@@ -96,6 +96,38 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 0 if rep.ok else 1
 
 
+def cmd_connectors(args: argparse.Namespace) -> int:
+    from iaes.data.connectors import runner
+
+    with session_scope() as session:
+        if args.action == "list":
+            for c in runner.status(session):
+                last = c["last_run"]
+                print(f"{c['key']:22} {c['title']:36} last run: "
+                      + (f"{last['started_at'][:19]} {last['rows_accepted']}/{last['rows_total']} accepted"
+                         if last else "never"))
+            return 0
+        params = dict(kv.split("=", 1) for kv in (args.param or []))
+        keys = [c["key"] for c in runner.status(session)] if args.key == "all" else [args.key]
+        for key in keys:
+            out = runner.run_connector(session, key, actor=args.actor, fetcher=runner.make_fetcher(args.mode),
+                                       **params)
+            print(json.dumps({k: v for k, v in out.items() if k != "requests"}))
+    return 0
+
+
+def cmd_seed_m6(args: argparse.Namespace) -> int:
+    """Phase 5 demo data for a client: sample sales and freight rates."""
+    from iaes.procurement import demand, trade
+
+    samples = Path(__file__).resolve().parents[4] / "samples"
+    with session_scope() as session:
+        for fn, label in ((demand.upload_sales, "sample_sales.csv"), (trade.upload_freight, "sample_freight_rates.csv")):
+            out = fn(session, args.client_id, (samples / label).read_bytes(), filename=label, actor=args.actor)
+            print(label, json.dumps(out))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="iaes-data", description="IAES data service worker")
     p.add_argument("--actor", default="cli", help="Who is running this (recorded in the audit log)")
@@ -114,6 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     sp = sub.add_parser("seed-procurement", help="Phase 3 demo (RFQ, quotes, comparison, dossiers) for a client")
     sp.add_argument("--client-id", required=True)
     sub.add_parser("verify-audit", help="Verify the audit log hash chain")
+    con = sub.add_parser("connectors", help="List or run the live source connectors (M6)")
+    con.add_argument("action", choices=["list", "run"])
+    con.add_argument("key", nargs="?", default="all", help="Connector key, or 'all'")
+    con.add_argument("--mode", default="live", choices=["live", "fixtures"],
+                     help="'fixtures' replays the recorded responses (no network)")
+    con.add_argument("--param", action="append", help="key=value passed to the connector (repeatable)")
+    m6 = sub.add_parser("seed-m6", help="Upload the sample sales and freight rates for a client (C19/C20 demo)")
+    m6.add_argument("--client-id", required=True)
     args = p.parse_args(argv)
 
     init_db()
@@ -122,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     return {"ingest": cmd_ingest, "seed": cmd_seed, "seed-suppliers": cmd_seed_suppliers,
             "seed-fx": cmd_seed_fx, "seed-procurement": cmd_seed_procurement,
-            "verify-audit": cmd_verify}[args.cmd](args)
+            "verify-audit": cmd_verify, "connectors": cmd_connectors, "seed-m6": cmd_seed_m6}[args.cmd](args)
 
 
 if __name__ == "__main__":

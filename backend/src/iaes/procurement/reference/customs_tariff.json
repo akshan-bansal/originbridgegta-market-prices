@@ -1,0 +1,34 @@
+{
+  "dataset": "Canada Customs Tariff 2026, Chapter 31 (Fertilizers), CBSA",
+  "url": "https://www.cbsa-asfc.gc.ca/trade-commerce/tariff-tarif/2026/html/00/ch31-eng.html",
+  "as_of": "2026-12-22",
+  "verified": "Rates copied from the CBSA page on 2026-12-22. Other duties (surtaxes, anti-dumping, sanctions measures) are not in the tariff schedule: see 'other_measures'.",
+  "items": {
+    "3102.10.00": {"description": "Mineral or chemical fertilizers, nitrogenous - Urea, whether or not in aqueous solution",
+                   "unit": "KGM", "mfn": "Free", "mfn_pct": 0.0,
+                   "preferential": "CCCT, LDCT, GPT, UST, MXT, CIAT, CT, CRT, IT, NT, SLT, PT, COLT, JT, PAT, HNT, KRT, CEUT, UAT, CPTPT, UKT: Free",
+                   "keywords": ["urea"]},
+    "3104.20.00": {"description": "Mineral or chemical fertilizers, potassic - Potassium chloride",
+                   "unit": "KGM", "mfn": "Free", "mfn_pct": 0.0,
+                   "preferential": "CCCT, LDCT, GPT, UST, MXT, CIAT, CT, CRT, IT, NT, SLT, PT, COLT, JT, PAT, HNT, KRT, CEUT, UAT, CPTPT, UKT: Free",
+                   "keywords": ["potassium chloride", "potash", "muriate"]},
+    "3105.30.00": {"description": "Diammonium hydrogenorthophosphate (diammonium phosphate)", "unit": "KGM",
+                   "mfn": "Free", "mfn_pct": 0.0, "preferential": "all listed preferential tariffs: Free",
+                   "keywords": ["diammonium phosphate", "dap"]},
+    "3105.40.00": {"description": "Ammonium dihydrogenorthophosphate (monoammonium phosphate) and mixtures with DAP",
+                   "unit": "KGM", "mfn": "Free", "mfn_pct": 0.0, "preferential": "all listed preferential tariffs: Free",
+                   "keywords": ["monoammonium phosphate", "map"]}
+  },
+  "origin_treatment": {
+    "US": "UST (CUSMA): Free with proof of origin; otherwise MFN",
+    "MX": "MXT (CUSMA)",
+    "QA": "MFN (no Canadian trade agreement)",
+    "MA": "MFN (no Canadian trade agreement)",
+    "CN": "MFN",
+    "default": "MFN"
+  },
+  "other_measures": {
+    "RU": {"note": "Goods of Russia: 35% surtax under the Customs Tariff (General Tariff treatment) and sanctions measures; legal review required", "surtax_pct": 35.0},
+    "BY": {"note": "Goods of Belarus: 35% surtax and sanctions measures (potash restricted); legal review required", "surtax_pct": 35.0}
+  }
+}

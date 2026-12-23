@@ -1,0 +1,8 @@
+carrier,origin,destination,mode,freight_per_t,currency,insurance_pct,port_fees_per_t,inland_per_t,transit_days,valid_from,valid_until
+Gulf Bulk Lines (sample),QA,Port of Vancouver,ocean,46.50,USD,0.30,14,0,31,2026-11-01,2027-03-31
+Gulf Bulk Lines (sample),QA,Saskatoon DC,ocean + rail via Vancouver,46.50,USD,0.30,14,52,39,2026-11-01,2027-03-31
+Gulf Bulk Lines (sample),QA,Hamilton DC,ocean via St Lawrence,53.00,USD,0.30,12,6,29,2026-11-01,2027-03-31
+Prairie Rail Freight (sample),US,Saskatoon DC,rail,55.00,USD,0.15,0,0,8,2026-10-01,2027-06-30
+Prairie Rail Freight (sample),US,Hamilton DC,rail,42.00,USD,0.15,0,0,6,2026-10-01,2027-06-30
+Prairie Rail Freight (sample),US,Port of Vancouver,rail,60.00,USD,0.15,0,0,11,2026-10-01,2027-06-30
+Expired quote (sample),US,Saskatoon DC,rail,40.00,USD,0.15,0,0,8,2026-01-01,2026-06-30

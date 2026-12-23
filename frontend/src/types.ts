@@ -75,6 +75,7 @@ export interface Observation {
   source_id: string; ingestion_run_id: string | null; row_number: number | null;
   status: "accepted" | "quarantined" | "rejected"; issues: Issue[]; raw: Record<string, unknown>;
   reviewed_by: string | null; reviewed_at: string | null; review_note: string | null; created_at: string;
+  cross_check?: CrossCheck | null;
 }
 
 export interface IngestionRun {
@@ -266,4 +267,59 @@ export interface OutcomesReport {
     agent_outputs_accepted: number; agent_outputs_rejected: number; outbound_sent: number };
   capabilities: CapabilityOutcome[];
   rules: { rule: string; capabilities: string[]; positive: number; negative: number; rate: number | null; evidence: number }[];
+}
+
+// --------------------------------------------------------------------------- Phase 5 (M6)
+
+/** Size of the capability library (SCOPE.md §4.2, C1-C21). */
+export const CAPABILITY_COUNT = 21;
+
+export interface CrossCheck {
+  version: string; status: "agrees" | "disagrees" | "single_source" | "not_comparable"; basis?: "level" | "move";
+  band?: number; diff?: number; unit?: "pct" | "pts"; enforced?: boolean; note?: string;
+  row_move_pct?: number; other_move_pct?: number;
+  compared_with: { source: string; observation_id?: string; value?: number; observed_at?: string; commodity?: string;
+    region?: string | null; from?: string; to?: string; move_pct?: number }[];
+}
+
+export interface ConnectorRun { id: string; started_at: string; status: string; rows_total: number; rows_accepted: number; rows_quarantined: number }
+export interface ConnectorStatus {
+  key: string; title: string; source: string; source_id: string | null; url: string; licence: string; description: string;
+  loads: string; cadence_days: number; params: Record<string, string>; last_run: ConnectorRun | null;
+}
+export interface ConnectorResult {
+  connector: string; source: string; ingestion_run_id: string; rows_total: number; rows_accepted: number;
+  rows_quarantined: number; rows_skipped_unchanged: number; mode: "live" | "fixtures";
+}
+export interface CoverageRow { commodity: string; region: string | null; metric: string; source: string; other_sources: string[]; coverage: "single-source" | "multi-source" }
+
+export interface DemandSignal {
+  signal: "official_trend" | "wholesale_signal" | "client_sales"; pct: number | null; score: number | null; label: string;
+  latest?: { value: number; citation: string }; citations?: string[];
+}
+export interface RegionOutlook {
+  direction: "up" | "flat" | "down" | "unknown"; confidence: number; score?: number; signals_agree?: boolean;
+  signals: DemandSignal[]; citations?: string[]; note?: string;
+}
+export interface DemandOutlook { commodity: string; method_version: string; regions: Record<string, RegionOutlook> }
+export interface DemandOutlookResponse { client_id: string; deployment_version: number; regions: string[]; outlooks: DemandOutlook[] }
+
+export interface FreightRate {
+  id: string; carrier: string | null; origin: string; destination: string; mode: string; freight_per_t: number; currency: string;
+  insurance_pct: number | null; port_fees_per_t: number | null; inland_per_t: number | null; transit_days: number | null;
+  valid_from: string | null; valid_until: string | null; upload_id: string; row_number: number;
+}
+export interface TradeCheck {
+  client_id: string; tariff: { dataset: string; url: string; as_of: string; verified: string };
+  lines: { commodity: string;
+    hs: { hs_code: string | null; tariff_item?: string; description?: string; status: "ok" | "mismatch" | "not_found" | "missing"; message: string; suggested: string | null };
+    duty: { origin: string; rate_pct: number | null; basis: string; verified: boolean; tariff_item: string | null }[] }[];
+  lanes: { origin: string; destination: string; rate: FreightRate | null; fallback: string | null }[];
+}
+export interface UploadResult { upload_id: string; rows: number; loaded: number; errors: { row: number; error: string }[] }
+
+export interface MapChanges {
+  compared_with: { deployment_id: string; version: number; ruleset_version: string }; ruleset_changed: boolean;
+  added: { id: string; name: string; reason: string; rule: string | null }[]; removed: { id: string; name: string }[];
+  tier_changed: { id: string; from: string; to: string }[];
 }

@@ -39,7 +39,7 @@ _CAPS = [
     Capability("C10", "RFQ generation & comparison", 3, "procurement",
                "Draft RFQs from the demand profile; normalise and compare quotes.", built=True),
     Capability("C11", "Landed-cost scenarios", 3, "procurement",
-               "Price + freight + insurance + duty + FX + fees, with sensitivity analysis.", requires=("C6",),
+               "Price + freight + insurance + duty + FX + fees, with sensitivity analysis.", requires=("C6", "C20"),
                built=True),
     Capability("C12", "Commodity & provincial price monitoring", 3, "procurement",
                "Threshold and %-move monitoring by commodity and region.", built=True),
@@ -54,6 +54,15 @@ _CAPS = [
                "Alerts combining price moves with supplier/buyer conditions.", built=True),
     Capability("C18", "Approval inbox", 4, "operations",
                "Every outbound message or transaction needs a named approver.", built=True),
+    Capability("C19", "Demand intelligence agent", 5, "agent",
+               "Demand outlook per commodity and province from Statistics Canada trends, wholesale price signals and "
+               "the client's own sales, with citations and confidence.", built=True),
+    Capability("C20", "Trade & logistics agent", 5, "agent",
+               "HS classification checks, Canadian customs tariff duty rates and freight from the client's quotes "
+               "and rate sheets; feeds landed cost.", built=True),
+    Capability("C21", "Second-source price cross-check", 5, "foundation",
+               "Each price is compared with a different source after FX and unit conversion; disagreements are "
+               "quarantined for review and single-source series are labelled.", built=True),
 ]
 
 LIBRARY: dict[str, Capability] = {c.id: c for c in _CAPS}

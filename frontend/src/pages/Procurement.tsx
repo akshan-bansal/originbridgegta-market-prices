@@ -4,6 +4,7 @@ import { get, patch, post } from "../api";
 import type {
   ClientDetail, DossierListItem, Matches, MonitorEvent, MonitorRule, Rfq, ScenarioListItem, Supplier,
 } from "../types";
+import { DemandOutlookCard, TradeCheckCard } from "./Intelligence";
 import { Alerts, ClientInbox, Surveillance } from "./Operations";
 import { ErrorBox, Loading, Page, StatusBadge, TraceLink, fmtDateTime, fmtNum, useAction, useLoad } from "../ui";
 
@@ -237,6 +238,10 @@ export default function Procurement() {
             {enabled.has("C10") && <RfqSection clientId={clientId} commodities={commodities} destinations={destinations} />}
             {enabled.has("C11") && <Scenarios clientId={clientId} />}
           </div>
+          {(enabled.has("C19") || enabled.has("C20")) && <div className="grid2">
+            {enabled.has("C19") && <DemandOutlookCard clientId={clientId} />}
+            {enabled.has("C20") && <TradeCheckCard clientId={clientId} />}
+          </div>}
           <div className="grid2">
             {enabled.has("C9") && <Dossiers clientId={clientId} commodities={commodities} />}
             <Matching clientId={clientId} commodities={commodities} enabled={enabled.has("C13")} />

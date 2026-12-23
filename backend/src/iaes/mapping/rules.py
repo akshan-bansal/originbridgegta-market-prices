@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-RULESET_VERSION = "2026.12-m1.1"
+RULESET_VERSION = "2026.12-m6.1"
 
 TIER_ORDER = {"core": -1, "monitor": 0, "advise": 1, "operate": 2}
 
@@ -60,6 +60,12 @@ RULES: tuple[Rule, ...] = (
          all_of=("cert_requirements", "operate_allowed"), default_tier="operate", requires_operate=True),
     Rule("R17", "C17", "Price monitoring or matching can raise conditional alerts and opportunities",
          needs_enabled=("C12", "C13"), default_tier="monitor"),
+    Rule("R19", "C19", "Selling/trading, recurring orders or provincial exposure need a demand outlook",
+         any_of=("seller_side", "recurring_orders", "regional_exposure")),
+    Rule("R20", "C20", "Cross-border flows or several origins need HS, duty and freight checks (landed cost depends "
+         "on them)", any_of=("cross_border", "multi_origin")),
+    Rule("R21", "C21", "Price-sensitive buying or provincial monitoring should not rest on a single price source",
+         any_of=("price_sensitive", "regional_exposure", "monitoring_goal"), default_tier="core"),
 )
 
 # C8 (independent review) and C18 (approval inbox) are not rule-driven: the mapper

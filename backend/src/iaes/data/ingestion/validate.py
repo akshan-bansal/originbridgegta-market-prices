@@ -16,13 +16,15 @@ from sqlalchemy.orm import Session
 
 from iaes.config import Settings
 from iaes.data.ingestion.normalise import issue
-from iaes.data.models import Commodity, Observation, utcnow
+from iaes.data.ingestion import crosscheck
+from iaes.data.models import Commodity, Observation, Source, utcnow
 
-VALIDATOR_VERSION = "1.0"
+VALIDATOR_VERSION = "1.1"
 
 # Issues a reviewer may override (the data is complete, just unusual).
 # Structural problems (missing/unparseable fields, unknown commodity) can only be rejected.
-OVERRIDABLE = {"outlier", "stale", "duplicate_existing", "conflicting_existing", "date_in_future"}
+OVERRIDABLE = {"outlier", "stale", "duplicate_existing", "conflicting_existing", "date_in_future",
+               "source_disagreement"}
 
 
 @dataclass
@@ -35,6 +37,7 @@ class Row:
     currency: str | None = None
     observed_at: datetime | None = None
     issues: list[dict[str, Any]] = field(default_factory=list)
+    cross_check: dict[str, Any] | None = None
 
     @property
     def has_errors(self) -> bool:
@@ -45,12 +48,16 @@ class Row:
 
 
 class Validator:
-    def __init__(self, session: Session, settings: Settings, source_id: str):
+    def __init__(self, session: Session, settings: Settings, source_id: str, *, history_ok: bool = False):
         self.session = session
         self.settings = settings
         self.source_id = source_id
+        # Official historical series loaded by a connector: old dates are expected, not stale.
+        self.history_ok = history_ok
         self._commodities: dict[str, Commodity | None] = {}
         self._batch_keys: set[tuple] = set()
+        self._source: Source | None = None
+        self._enforced: set[str] | None = None
 
     def commodity(self, code: str) -> Commodity | None:
         if code not in self._commodities:
@@ -67,8 +74,9 @@ class Validator:
                 row.issues.append(issue("missing_field", f"Required field '{name}' is missing", field=name))
         if row.metric == "price" and row.currency is None and not any(i.get("field") == "currency" for i in row.issues):
             row.issues.append(issue("missing_field", "Price rows need a currency", field="currency"))
-        if row.metric not in ("price", "volume"):
-            row.issues.append(issue("metric_unknown", f"Metric '{row.metric}' must be price or volume", field="metric"))
+        if row.metric not in ("price", "volume", "index"):
+            row.issues.append(issue("metric_unknown", f"Metric '{row.metric}' must be price, volume or index",
+                                    field="metric"))
 
     def check_range(self, row: Row) -> None:
         if row.value is not None and row.value <= 0:
@@ -82,6 +90,10 @@ class Validator:
             row.issues.append(issue("date_in_future", f"Observation date {row.observed_at.date()} is in the future",
                                     field="observed_at"))
         elif row.observed_at < now - timedelta(days=self.settings.staleness_days):
+            if self.history_ok:
+                row.issues.append(issue("historical", f"Older than {self.settings.staleness_days} days: loaded as "
+                                        "history from an official series", severity="warning", field="observed_at"))
+                return
             row.issues.append(issue("stale", f"Observation is older than {self.settings.staleness_days} days",
                                     field="observed_at"))
 
@@ -154,4 +166,39 @@ class Validator:
             self.check_duplicates(row, commodity)
             if not row.has_errors:
                 self.check_outlier(row, commodity)
+            structural = [i for i in row.issues if i["severity"] == "error" and i["code"] not in OVERRIDABLE]
+            if not structural and row.metric in crosscheck.METRICS:
+                self.check_second_source(row)
         return commodity
+
+    def check_second_source(self, row: Row) -> None:
+        if self._source is None:
+            self._source = self.session.get(Source, self.source_id)
+            self._enforced = crosscheck.enforced_commodities(self.session)
+        assert self._source is not None and self._enforced is not None
+        res = crosscheck.check(self.session, source=self._source, code=row.commodity_code or "", region=row.region,
+                               metric=row.metric, value=row.value or 0.0, currency=row.currency,
+                               observed_at=row.observed_at)  # type: ignore[arg-type]
+        res["enforced"] = row.commodity_code in self._enforced
+        row.cross_check = res
+        if res["status"] == "agrees":
+            # A second source moved the same way: an outlier flag on this row is corroborated, not an error.
+            for i in row.issues:
+                if i["code"] == "outlier" and i["severity"] == "error":
+                    i["severity"] = "warning"
+                    i["message"] += f" (corroborated by {res['compared_with'][0]['source']}: within the "
+                    i["message"] += f"±{res['band']:g} {'%' if res['basis'] == 'level' else 'pts'} band)"
+        if res["status"] != "disagrees":
+            return
+        other = res["compared_with"][0]["source"] if res["compared_with"] else "another source"
+        if res["basis"] == "level":
+            msg = (f"{res['diff']:+.1f}% vs {other} ({res['compared_with'][0]['value']:g} on "
+                   f"{res['compared_with'][0]['observed_at']}); band ±{res['band']:g}%")
+        else:
+            msg = (f"Moved {res['row_move_pct']:+.1f}% while other sources moved {res['other_move_pct']:+.1f}% over "
+                   f"the same dates ({res['diff']:+.1f} pts; band ±{res['band']:g} pts)")
+        if res["enforced"]:
+            row.issues.append(issue("source_disagreement", msg, field="value"))
+        else:
+            row.issues.append(issue("source_disagreement", msg + ". Not enforced: no deployment enables C21 for "
+                                    "this commodity", severity="warning", field="value"))

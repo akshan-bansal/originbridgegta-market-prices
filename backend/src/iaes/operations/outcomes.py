@@ -35,7 +35,7 @@ from iaes.data.models import (
 from iaes.data.serialise import snapshot
 from iaes.procurement import common as C
 
-AGENT_OF = {"C4": "market", "C5": "supplier", "C6": "quant", "C7": "compliance"}
+AGENT_OF = {"C4": "market", "C5": "supplier", "C6": "quant", "C7": "compliance", "C19": "demand", "C20": "trade"}
 
 
 def _rate(pos: int, neg: int) -> float | None:

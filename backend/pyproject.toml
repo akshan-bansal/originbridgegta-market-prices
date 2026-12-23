@@ -36,4 +36,5 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.setuptools.package-data]
-iaes = ["orchestrator/evals/*.json", "orchestrator/reference/*.json", "procurement/reference/*.json"]
+iaes = ["orchestrator/evals/*.json", "orchestrator/reference/*.json", "procurement/reference/*.json",
+        "data/reference/*.json", "data/connectors/fixtures/*"]

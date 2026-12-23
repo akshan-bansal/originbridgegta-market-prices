@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { get, post } from "../api";
-import type { AgentTaskDetail, Deployment, EnabledCapability, MappingSuggestion } from "../types";
+import { CAPABILITY_COUNT } from "../types";
+import type { AgentTaskDetail, Deployment, EnabledCapability, MapChanges, MappingSuggestion } from "../types";
 import { Confidence, ErrorBox, Loading, Page, StatusBadge, TierBadge, fmtDateTime, useAction, useLoad } from "../ui";
 import { Outcomes } from "./Operations";
 
-const PHASES: Record<number, string> = { 1: "Phase 1 · Data foundation", 2: "Phase 2 · Agents", 3: "Phase 3 · Procurement intelligence", 4: "Phase 4 · Operations" };
+const PHASES: Record<number, string> = {
+  1: "Phase 1 · Data foundation", 2: "Phase 2 · Agents", 3: "Phase 3 · Procurement intelligence", 4: "Phase 4 · Operations",
+  5: "Phase 5 · Market and trade intelligence",
+};
 
 function ConfigView({ config }: { config: Record<string, unknown> }) {
   const entries = Object.entries(config);
@@ -91,10 +95,32 @@ function CapabilityRow({ c }: { c: EnabledCapability }) {
   );
 }
 
+/** What a re-mapping changes against the approved deployment. Nothing changes until this version is approved. */
+export function ChangesCard({ changes }: { changes: MapChanges }) {
+  const c = changes;
+  const none = !c.added.length && !c.removed.length && !c.tier_changed.length;
+  return (
+    <div className="card">
+      <h2>Changes from approved v{c.compared_with.version}</h2>
+      {c.ruleset_changed && <p className="small">Ruleset {c.compared_with.ruleset_version} → this proposal's ruleset.</p>}
+      {none ? <p className="muted">Same capabilities and tiers as the approved deployment.</p> : (
+        <ul className="kv">
+          {c.added.map((a) => <li key={a.id}><span className="badge ok">adds</span> <strong>{a.id}</strong> {a.name} — {a.reason}{a.rule && <span className="muted"> ({a.rule})</span>}</li>)}
+          {c.removed.map((a) => <li key={a.id}><span className="badge bad">removes</span> <strong>{a.id}</strong> {a.name}</li>)}
+          {c.tier_changed.map((a) => <li key={a.id}><span className="badge warn">tier</span> <strong>{a.id}</strong> {a.from} → {a.to}</li>)}
+        </ul>
+      )}
+      <p className="muted small">The approved deployment keeps running unchanged until someone approves this version.</p>
+    </div>
+  );
+}
+
 export default function DeploymentView() {
   const { deploymentId = "" } = useParams();
   const location = useLocation();
-  const warnings = (location.state as { warnings?: string[] } | null)?.warnings ?? [];
+  const state = location.state as { warnings?: string[]; changes?: MapChanges | null } | null;
+  const warnings = state?.warnings ?? [];
+  const changes = state?.changes ?? null;
   const { data: d, error, loading, reload } = useLoad(() => get<Deployment>(`/deployments/${deploymentId}`), [deploymentId]);
   const [note, setNote] = useState("");
   const [provisioned, setProvisioned] = useState<{ type: string; code: string; action: string }[]>();
@@ -108,7 +134,7 @@ export default function DeploymentView() {
 
   if (loading && !d) return <Loading />;
   if (!d) return <ErrorBox error={error} />;
-  const byPhase = [1, 2, 3, 4].map((ph) => [ph, d.capabilities.filter((c) => c.phase === ph)] as const).filter(([, cs]) => cs.length);
+  const byPhase = [1, 2, 3, 4, 5].map((ph) => [ph, d.capabilities.filter((c) => c.phase === ph)] as const).filter(([, cs]) => cs.length);
   const planned = d.capabilities.filter((c) => c.status === "planned").length;
 
   return (
@@ -125,6 +151,7 @@ export default function DeploymentView() {
         {d.decided_by && <> · {d.status} by {d.decided_by} {fmtDateTime(d.decided_at)}{d.decision_note && <> ("{d.decision_note}")</>}</>}
       </p>
       {warnings.map((w) => <div key={w} className="warning">{w}</div>)}
+      {changes && d.status === "proposed" && <ChangesCard changes={changes} />}
 
       <div className="card summary">
         <h2>Summary for the client</h2>
@@ -132,7 +159,7 @@ export default function DeploymentView() {
       </div>
 
       <div className="stats">
-        <div><strong>{d.capabilities.length}</strong><span>of 18 enabled</span></div>
+        <div><strong>{d.capabilities.length}</strong><span>of {CAPABILITY_COUNT} enabled</span></div>
         <div><strong>{d.capabilities.length - planned}</strong><span>built today</span></div>
         <div><strong>{planned}</strong><span>planned (later milestones)</span></div>
         <div><strong>{d.excluded.length}</strong><span>left off</span></div>

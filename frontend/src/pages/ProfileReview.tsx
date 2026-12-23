@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { get, post } from "../api";
-import type { Deployment, GapsOut, Profile } from "../types";
+import type { Deployment, GapsOut, MapChanges, Profile } from "../types";
 import { Confidence, ErrorBox, Loading, Page, StatusBadge, fmtDateTime, useAction, useLoad } from "../ui";
 
 /** Flatten profile data into "path: value" rows (paths match the server's field_provenance keys). */
@@ -37,8 +37,8 @@ export default function ProfileReview() {
     if (await action.run(() => post<Profile>(`/profiles/${profileId}/confirm`))) reload();
   }
   async function map() {
-    const out = await action.run(() => post<{ deployment: Deployment; warnings: string[] }>(`/profiles/${profileId}/map`));
-    if (out) nav(`/deployments/${out.deployment.id}`, { state: { warnings: out.warnings } });
+    const out = await action.run(() => post<{ deployment: Deployment; warnings: string[]; changes?: MapChanges | null }>(`/profiles/${profileId}/map`));
+    if (out) nav(`/deployments/${out.deployment.id}`, { state: { warnings: out.warnings, changes: out.changes ?? null } });
   }
 
   if (prof.loading && !p) return <Loading />;

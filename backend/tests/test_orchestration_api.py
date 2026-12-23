@@ -47,7 +47,7 @@ def test_document_intake_prefills_profile_for_confirmation(api, mock_gw, engine)
     api.post(f"/profiles/{prof['id']}/fields/confirm-all")
     assert api.post(f"/profiles/{prof['id']}/confirm").json()["status"] == "confirmed"
     dep = api.post(f"/profiles/{prof['id']}/map").json()["deployment"]
-    assert len(dep["capabilities"]) == 16
+    assert len(dep["capabilities"]) == 19
     tree = api.get(f"/provenance/demand_profile/{prof['id']}").json()
     assert {i["entity_type"] for i in tree["derivations"][0]["inputs"]} == {"document", "agent_task"}
     assert api.post("/intake/document", files={"file": ("x.bin", b"\xff\xfe\x00bad", "application/octet-stream")}
@@ -97,4 +97,4 @@ def test_usage_and_budget(api, mock_gw, sample):
     retried = api.post(f"/tasks/{t['id']}/retry").json()
     assert retried["id"] == t["id"]
     assert api.get("/model-routes").json()["routes"]["analysis"]["model"] == "claude-opus-5-5"
-    assert len(api.get("/agents").json()) == 7
+    assert len(api.get("/agents").json()) == 9

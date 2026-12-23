@@ -183,7 +183,6 @@ def get_compliance_reference(ctx: ToolContext, origin_country: str, hs_code: str
     ref = _reference()
     origin = origin_country.upper()
     entry = ref["origins"].get(origin)
-    hs = (hs_code or "")[:4]
     out: dict[str, Any] = {"origin": origin, "hs_code": hs_code, "dataset": ref["dataset"], "as_of": ref["as_of"]}
     if entry is None:
         out["found"] = False
@@ -192,7 +191,9 @@ def get_compliance_reference(ctx: ToolContext, origin_country: str, hs_code: str
                             f"{ref['dataset']} entry for {origin} (as of {ref['as_of']})", 0.6))
     out.update({"found": True, "citation": cid, "sanctions_status": entry["sanctions_status"],
                 "trade_agreement": entry.get("trade_agreement"), "notes": entry.get("notes", []),
-                "tariff": entry.get("tariffs", {}).get(hs) or entry.get("tariffs", {}).get("default")})
+                "import_eligibility": "restricted: legal review required" if entry["sanctions_status"] != "none"
+                else "no restriction recorded",
+                "duty": "see the Trade & logistics agent (C20) for duty rates"})
     return out
 
 
@@ -218,6 +219,94 @@ def compute_cost_exposure(ctx: ToolContext, commodity: str) -> dict[str, Any]:
                       "ignores freight, duty and FX: see landed-cost scenarios)"}
 
 
+# --------------------------------------------------------------------------- phase 5: demand (C19) and trade (C20)
+
+
+def _cite_ids(ctx: ToolContext, ids: list[str], label: str, quality: float = 0.95) -> None:
+    for cid in ids:
+        etype, _, eid = cid.partition(":")
+        ctx.cite(Citation(cid, etype, eid, label, quality))
+
+
+def get_demand_trends(ctx: ToolContext, commodity: str, region: str) -> dict[str, Any]:
+    from iaes.procurement import demand
+
+    off = demand.official_trend(ctx.session, commodity, region.upper())
+    whs = demand.wholesale_signal(ctx.session, commodity, region.upper())
+    for s in (off, whs):
+        if s:
+            _cite_ids(ctx, [s["latest"]["citation"], s["previous"]["citation"]], s["label"])
+    return {"commodity": commodity.upper(), "region": region.upper(), "official_trend": off, "wholesale_signal": whs}
+
+
+def get_client_sales(ctx: ToolContext, commodity: str) -> dict[str, Any]:
+    from iaes.procurement import demand
+
+    out = {}
+    for region in demand.regions_for(ctx.session, ctx.client_id):
+        s = demand.client_sales(ctx.session, ctx.client_id, commodity, region)
+        if s:
+            _cite_ids(ctx, s["citations"], f"client sales upload ({commodity.upper()} {region})", 0.9)
+        out[region] = s
+    return {"commodity": commodity.upper(), "regions": out,
+            "note": "Client-private sales; used only for this client's outlook"}
+
+
+def compute_demand_outlook(ctx: ToolContext, commodity: str) -> dict[str, Any]:
+    from iaes.procurement import demand
+
+    o = demand.outlook(ctx.session, commodity, client_id=ctx.client_id,
+                       regions=demand.regions_for(ctx.session, ctx.client_id))
+    for region, v in o["regions"].items():
+        _cite_ids(ctx, v.get("citations", []), f"{commodity.upper()} {region} demand signal")
+    return o
+
+
+def get_hs_check(ctx: ToolContext, commodity: str) -> dict[str, Any]:
+    from iaes.procurement import trade
+
+    prof = get_demand_profile(ctx)
+    line = next((ln for ln in prof["profile"]["demand_lines"] if ln["commodity_code"] == commodity.upper()), None)
+    if line is None:
+        raise ToolError(f"{commodity} is not one of this client's demand lines")
+    res = trade.hs_check(commodity.upper(), line.get("commodity_name"), line.get("hs_code"))
+    ref = trade.C.reference(trade.TARIFF)
+    cid = ctx.cite(Citation(f"reference_data:customs-tariff-{ref['as_of']}", "reference_data",
+                            f"customs-tariff-{ref['as_of']}", f"{ref['dataset']} ({ref['url']})", 1.0))
+    return {**res, "commodity": commodity.upper(), "citation": cid, "profile_citation": prof["citation"]}
+
+
+def get_customs_duty(ctx: ToolContext, origin_country: str, hs_code: str | None) -> dict[str, Any]:
+    from iaes.procurement import trade
+
+    d = trade.duty_for(origin_country, hs_code)
+    ref = trade.C.reference(trade.TARIFF)
+    cid = ctx.cite(Citation(f"reference_data:customs-tariff-{ref['as_of']}", "reference_data",
+                            f"customs-tariff-{ref['as_of']}", f"{ref['dataset']} ({ref['url']})", 1.0))
+    return {"origin": origin_country.upper(), "hs_code": hs_code, "rate_pct": d["rate_pct"], "basis": d["basis"],
+            "verified": d["verified"], "tariff_item": d["tariff_item"], "citation": cid,
+            "other_measures": d.get("other_measures")}
+
+
+def list_freight_rates(ctx: ToolContext, origin_country: str | None) -> dict[str, Any]:
+    from iaes.procurement import trade
+
+    if not ctx.client_id:
+        raise ToolError("No client in context")
+    out = []
+    now = ctx.now
+    for fr in trade.freight_rates(ctx.session, ctx.client_id):
+        if origin_country and fr.origin != origin_country.upper():
+            continue
+        valid = not ((fr.valid_from and fr.valid_from > now) or (fr.valid_until and fr.valid_until < now))
+        cid = ctx.cite(Citation(f"freight_rate:{fr.id}", "freight_rate", fr.id,
+                                f"{fr.carrier or 'client rate'} {fr.origin}->{fr.destination} {fr.freight_per_t} "
+                                f"{fr.currency}/t", 0.9))
+        out.append({**trade.freight_dict(fr), "citation": cid, "valid_now": valid})
+    return {"origin": origin_country.upper() if origin_country else None, "rates": out,
+            "note": "Client-provided quotes and rate sheets; no live freight feed is used"}
+
+
 TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("get_demand_profile", "The client's current demand profile: company, demand lines, geography, "
          "commercial terms, compliance needs, goals and authority.", {}, get_demand_profile),
@@ -231,9 +320,27 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
          "certifications and risk flags.",
          {"commodity": {"type": ["string", "null"], "description": "Commodity code, or null for all"}}, list_suppliers),
     Tool("get_compliance_reference", "Illustrative compliance reference entry for an origin country: sanctions status, "
-         "trade agreement, tariff for the HS heading, notes. Verify against official sources before relying on it.",
+         "import eligibility, trade agreement, notes. Duty rates come from the trade agent (C20). Verify against "
+         "official sources before relying on it.",
          {"origin_country": {"type": "string", "description": "ISO alpha-2"},
           "hs_code": {"type": ["string", "null"]}}, get_compliance_reference),
     Tool("compute_cost_exposure", "Gap between latest regional prices and the client's target price for one commodity, "
          "and the annual cost exposure that implies.", {"commodity": {"type": "string"}}, compute_cost_exposure),
+    Tool("get_demand_trends", "Official Statistics Canada fertilizer shipments trend (by nutrient) and the provincial "
+         "wholesale price move for one commodity in one province, with citations.",
+         {"commodity": {"type": "string"}, "region": {"type": "string", "description": "Province code"}},
+         get_demand_trends),
+    Tool("get_client_sales", "The client's own uploaded sales for one commodity, per province: last 3 months vs a "
+         "year earlier.", {"commodity": {"type": "string"}}, get_client_sales),
+    Tool("compute_demand_outlook", "Demand outlook (up/flat/down with confidence) per province for one commodity, "
+         "combining the official trend, wholesale signal and client sales with fixed weights.",
+         {"commodity": {"type": "string"}}, compute_demand_outlook),
+    Tool("get_hs_check", "Check the client's HS code for a demand line against the Canadian customs tariff.",
+         {"commodity": {"type": "string"}}, get_hs_check),
+    Tool("get_customs_duty", "Canadian customs tariff duty for goods of one origin under an HS code, including "
+         "surtaxes recorded for that origin.",
+         {"origin_country": {"type": "string", "description": "ISO alpha-2"}, "hs_code": {"type": ["string", "null"]}},
+         get_customs_duty),
+    Tool("list_freight_rates", "The client's freight quotes and rate sheets, optionally for one origin, with validity.",
+         {"origin_country": {"type": ["string", "null"]}}, list_freight_rates),
 ]}
